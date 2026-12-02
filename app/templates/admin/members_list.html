@@ -1,0 +1,56 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill, pager %}
+{% block title %}Members - Admin{% endblock %}
+{% block page_title %}Members{% endblock %}
+
+{% block page_intro %}{{ pagination.total }} member{{ 's' if pagination.total != 1 }} on record. Deactivated members keep their giving history.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.member_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add member</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Phone</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Joined</th>
+                    <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in members %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('admin.member_profile', member_id=m.id) }}" class="cell-primary">{{ m.full_name | title }}</a>
+                        <span class="cell-sub">{{ m.email }}</span>
+                    </td>
+                    <td class="nowrap {{ 'cell-muted' if not m.phone }}">{{ m.phone or '—' }}</td>
+                    <td>
+                        {% if m.is_active_member %}{{ status_pill('active', 'Active') }}{% else %}{{ status_pill('inactive', 'Deactivated') }}{% endif %}
+                    </td>
+                    <td class="nowrap">{{ m.created_at.strftime('%d %b %Y') }}</td>
+                    <td>
+                        <div class="row-actions">
+                            <a href="{{ url_for('admin.member_edit', member_id=m.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                            {% if m.is_active_member %}
+                            <form action="{{ url_for('admin.member_delete', member_id=m.id) }}" method="POST" class="confirm-delete" data-confirm-message="Deactivate {{ m.full_name | title }}? They won't be able to sign in, but their giving history is kept.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Deactivate</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(5, 'fa-users', 'No members yet', 'Members appear here when they register on the website, or you can add one yourself.', url_for('admin.member_add'), 'Add member') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.members_list', request.args) }}
+</section>
+{% endblock %}

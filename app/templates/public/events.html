@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% from "public/_page_header.html" import page_header %}
+
+{% block title %}Events - Triumphant Assemblies of God (TAG){% endblock %}
+{% block page_banner_image %}img/pages/events.jpg{% endblock %}
+{% block meta_description %}See upcoming services, programs, and special events at Triumphant Assemblies of God in Accra, Ghana, and find out how to get involved.{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+{% call page_header(self.page_banner_image()) %}
+        <h1>Church Events</h1>
+        <p class="lead">Our weekly gatherings and the special programs coming up</p>
+{% endcall %}
+
+<!-- Weekly schedule -->
+<section class="weekly" aria-labelledby="weekly-title">
+    <div class="container">
+        <div class="section-head">
+            <h2 class="display-heading" id="weekly-title">Every week at TAG</h2>
+            <p>Everyone is welcome at every gathering. If it's your first time, the Sunday Joint Service is the best place to start.</p>
+        </div>
+
+        <ol class="schedule">
+            <li class="schedule-row">
+                <div class="schedule-when"><span class="day">Sunday</span><span class="time">7:00 to 10:30 AM</span></div>
+                <img src="{{ url_for('static', filename='img/content/sunday-congregation.jpg') }}" alt="Congregation singing during a Sunday service" loading="lazy">
+                <div class="schedule-what">
+                    <h3>Sunday Worship Service</h3>
+                    <p>Join us for our inspiring Sunday worship service with powerful sermons and spirit-filled worship.</p>
+                </div>
+            </li>
+            <li class="schedule-row">
+                <div class="schedule-when"><span class="day">Sunday</span><span class="time">10:30 AM, after service</span></div>
+                <img src="{{ url_for('static', filename='img/content/men-prayer.jpg') }}" alt="A man in prayer" loading="lazy">
+                <div class="schedule-what">
+                    <h3>Men Ministry Meeting</h3>
+                    <p>A time of fellowship, prayer, and spiritual growth for men. Breakfast will be provided. Come and be encouraged!</p>
+                </div>
+            </li>
+            <li class="schedule-row">
+                <div class="schedule-when"><span class="day">Monday</span><span class="time">7:00 PM</span></div>
+                <img src="{{ url_for('static', filename='img/content/women-worship.jpg') }}" alt="Women worshipping together in church" loading="lazy">
+                <div class="schedule-what">
+                    <h3>Women Ministry Meeting</h3>
+                    <p>A supportive gathering for women to grow spiritually, share experiences, and serve together in various church initiatives.</p>
+                </div>
+            </li>
+            <li class="schedule-row">
+                <div class="schedule-when"><span class="day">Tuesday</span><span class="time">7:00 PM</span></div>
+                <img src="{{ url_for('static', filename='img/content/bible-study-reading.jpg') }}" alt="A man reading his Bible" loading="lazy">
+                <div class="schedule-what">
+                    <h3>Bible Studies Meeting</h3>
+                    <p>Join us for an enriching time of Bible study and spiritual growth as we dive deeper into God's Word together.</p>
+                </div>
+            </li>
+            <li class="schedule-row">
+                <div class="schedule-when"><span class="day">Wednesday</span><span class="time">7:00 PM</span></div>
+                <img src="{{ url_for('static', filename='img/content/congregation-worship.jpg') }}" alt="Congregation with hands raised in worship" loading="lazy">
+                <div class="schedule-what">
+                    <h3>Midweek Prayer Meeting</h3>
+                    <p>A powerful time of intercession and spiritual renewal. Come and experience the presence of God.</p>
+                </div>
+            </li>
+            <li class="schedule-row">
+                <div class="schedule-when"><span class="day">Thursday</span><span class="time">7:00 PM</span></div>
+                <img src="{{ url_for('static', filename='img/content/youth-prayer-2.jpg') }}" alt="A young person praying" loading="lazy">
+                <div class="schedule-what">
+                    <h3>Youth Meeting</h3>
+                    <p>An inspiring gathering for young adults to grow spiritually and connect with peers in faith.</p>
+                </div>
+            </li>
+        </ol>
+    </div>
+</section>
+
+<!-- Special programs and events (managed in the admin dashboard; routes.events
+     passes published rows split into upcoming_events / past_events).
+     Events without their own photo get one of the content photos below. -->
+{% macro event_card(ev, idx, past=False) -%}
+{%- set event_fallback_images = ['img/content/congregation-worship.jpg', 'img/content/choir-african-dress.jpg', 'img/content/women-worship.jpg'] -%}
+<article class="program-item{{ ' is-past' if past }}">
+    <img src="{{ url_for('static', filename=ev.image_filename or event_fallback_images[idx % 3]) }}" alt="" loading="lazy" width="900" height="675">
+    <p class="program-date">
+        <time datetime="{{ ev.start_at.isoformat() }}">{{ ev.start_at.strftime('%A') }}, {{ ev.start_at.day }} {{ ev.start_at.strftime('%B %Y') }}</time>
+        {%- if ev.start_at.hour or ev.start_at.minute %}, {{ ev.start_at.strftime('%I:%M %p').lstrip('0') }}{% endif %}
+        {%- if ev.end_at %}
+            {%- if ev.end_at.date() == ev.start_at.date() %} to {{ ev.end_at.strftime('%I:%M %p').lstrip('0') }}
+            {%- else %} to {{ ev.end_at.day }} {{ ev.end_at.strftime('%B %Y') }}{% endif %}
+        {%- endif %}
+    </p>
+    <h3>{{ ev.title }}</h3>
+    {% if ev.location %}<p class="program-where"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ ev.location }}</p>{% endif %}
+    {% if ev.description %}<p class="program-desc">{{ ev.description }}</p>{% endif %}
+</article>
+{%- endmacro %}
+
+<section class="special-programs" aria-labelledby="programs-title">
+    <div class="container">
+        <div class="section-head">
+            <h2 class="display-heading" id="programs-title">Upcoming programs</h2>
+            <p>Special services, conferences and church-wide programs. Contact the church office for details on any of them.</p>
+        </div>
+
+        {% if upcoming_events %}
+        <div class="program-grid">
+            {% for ev in upcoming_events %}{{ event_card(ev, loop.index0) }}{% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-note">No special programs are scheduled right now. Our weekly gatherings above continue every week, and new programs will appear here as soon as they're announced.</p>
+        {% endif %}
+    </div>
+</section>
+
+{% if past_events %}
+<section class="past-programs" aria-labelledby="past-title">
+    <div class="container">
+        <div class="section-head">
+            <h2 class="display-heading" id="past-title">Recent programs</h2>
+        </div>
+        <div class="program-grid">
+            {% for ev in past_events %}{{ event_card(ev, loop.index0 + 1, past=True) }}{% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- Event Registration CTA -->
+<section class="closing-cta">
+    <div class="container">
+        <div class="closing-cta-inner">
+            <div>
+                <h2 class="display-heading">Don't miss what's next</h2>
+                <p>Ask about registering for a program, or get updates by email from the footer below.</p>
+            </div>
+            <a href="{{ url_for('main.contact') }}" class="btn-primary-gold">Get in touch</a>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

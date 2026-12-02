@@ -1,0 +1,47 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}{{ 'Edit' if sermon else 'Upload' }} Audio Sermon - Admin{% endblock %}
+{% block page_title %}{{ 'Edit audio sermon' if sermon else 'Upload audio sermon' }}{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.audio_sermons_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All audio sermons</a>{% endblock %}
+
+{% block content %}
+<form method="POST" enctype="multipart/form-data" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Sermon</h2>
+            <p class="form-section-text">Title, preacher and the date it was preached.</p>
+        </div>
+        <div>
+            {{ field(form.title) }}
+            <div class="form-grid-2">
+                {{ field(form.preacher) }}
+                {{ field(form.sermon_date, type="date") }}
+            </div>
+            {{ field(form.message, optional=True, rows=4, help="A sentence or two shown with the recording.") }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Recording</h2>
+            <p class="form-section-text">{{ 'Leave blank to keep the current file.' if sermon else 'An MP3 file of the sermon.' }}</p>
+        </div>
+        <div>
+            {% if sermon %}
+            <div class="file-current">
+                <audio controls preload="none" src="{{ url_for('static', filename=sermon.audio_path) }}" aria-label="Current recording"></audio>
+            </div>
+            {% endif %}
+            {{ field(form.audio_file, label='Replace audio file' if sermon else 'Audio file', optional=sermon is defined and sermon, accept="audio/mpeg,.mp3") }}
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">{{ 'Save changes' if sermon else 'Upload sermon' }}</button>
+        <a href="{{ url_for('admin.audio_sermons_list') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

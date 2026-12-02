@@ -1,0 +1,36 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, pager %}
+{% block title %}Devotions - Admin{% endblock %}
+{% block page_title %}Daily devotions{% endblock %}
+
+{% block page_intro %}One devotion per day. Only the latest 60 are kept; older ones are removed automatically when a new one is posted.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.devotion_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Post today's devotion</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Writer</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for d in devotions %}
+                <tr>
+                    <td class="nowrap">{{ d.devotion_date.strftime('%d %b %Y') }}</td>
+                    <td class="cell-primary">{{ d.title }}</td>
+                    <td>{{ d.writer_name | title }}</td>
+                    <td>
+                        <div class="row-actions">
+                            <a href="{{ url_for('admin.devotion_edit', devotion_id=d.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(4, 'fa-book-open', 'No devotions yet', "Post today's devotion and it will appear on the website straight away.", url_for('admin.devotion_add'), "Post today's devotion") }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.devotions_list', request.args) }}
+</section>
+{% endblock %}

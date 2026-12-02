@@ -1,0 +1,17 @@
+{% extends "admin/_auth_base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}Admin sign in{% endblock %}
+{% block heading %}Sign in{% endblock %}
+{% block lede %}Use your church admin email and password.{% endblock %}
+
+{% block form %}
+<form method="POST" novalidate>
+    {{ form.hidden_tag() }}
+    {{ field(form.email, placeholder="you@example.com", autocomplete="username", autofocus=True) }}
+    {{ field(form.password, autocomplete="current-password") }}
+    <button type="submit" class="btn btn-admin-gold">Sign in</button>
+    <div class="auth-links">
+        <a href="{{ url_for('admin.forgot_password') }}">Forgot your password?</a>
+    </div>
+</form>
+{% endblock %}

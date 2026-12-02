@@ -1,0 +1,50 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field, role_pill %}
+{% block title %}My Profile - Admin{% endblock %}
+{% block page_title %}My profile{% endblock %}
+
+{% block content %}
+<form method="POST" enctype="multipart/form-data" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="profile-card" style="border-bottom:1px solid var(--line);">
+        {% if current_user.avatar_filename %}
+            <img src="{{ url_for('static', filename=current_user.avatar_filename) }}" class="admin-avatar admin-avatar-lg" alt="Your profile photo">
+        {% else %}
+            <span class="admin-avatar admin-avatar-lg admin-avatar-placeholder" aria-hidden="true">{{ current_user.username[:1] }}</span>
+        {% endif %}
+        <div>
+            <h2 class="profile-card-name">{{ current_user.username }}</h2>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                {{ role_pill(current_user) }}
+                <span class="cell-muted" style="font-size:0.875rem;">{{ current_user.email }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Photo</h2>
+            <p class="form-section-text">Shown in the top bar and the admin accounts list.</p>
+        </div>
+        <div>
+            {{ field(form.avatar, label='Upload a new photo', optional=True, help='JPG, PNG or GIF, up to 2 MB.', accept="image/png,image/jpeg,image/gif") }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Password</h2>
+            <p class="form-section-text">Leave both fields blank to keep your current password.</p>
+        </div>
+        <div class="form-grid-2">
+            {{ field(form.new_password, help='At least 8 characters.', autocomplete="new-password") }}
+            {{ field(form.confirm_password, autocomplete="new-password") }}
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">Save changes</button>
+    </div>
+</form>
+{% endblock %}

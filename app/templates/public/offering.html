@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "public/_page_header.html" import page_header %}
+
+{% block title %}Giving - Triumphant Assemblies of God (TAG){% endblock %}
+{% block page_banner_image %}img/pages/giving.jpg{% endblock %}
+{% block meta_description %}Give securely online to Triumphant Assemblies of God — tithes, offerings, and missions support via Paystack.{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+{% call page_header(self.page_banner_image()) %}
+        <h1>Give Online</h1>
+        <p class="lead">Support the work of God at TAG through your tithes and offerings</p>
+{% endcall %}
+
+<!-- Online Giving Section -->
+<section class="giving-section">
+    <div class="container">
+        <div class="row g-4 g-lg-5">
+            <div class="col-lg-4 order-2 order-lg-2">
+                <aside class="giving-aside" aria-labelledby="giving-how-title">
+                    <h2 class="card-heading" id="giving-how-title">How giving works</h2>
+                    <ol class="giving-steps">
+                        <li>Enter an amount in Ghana cedis and choose what the gift is for.</li>
+                        <li>Add your name and email so we can match your receipt.</li>
+                        <li>Pay securely in the Paystack window that opens.</li>
+                    </ol>
+                    <h3 class="giving-aside-sub">What each fund supports</h3>
+                    <dl class="giving-funds">
+                        <dt>Tithe</dt><dd>Your tenth, returned to God through the local church.</dd>
+                        <dt>Offering</dt><dd>Freewill gifts toward the church's ministry and worship.</dd>
+                        <dt>Missions</dt><dd>Outreach and mission work beyond our walls.</dd>
+                        <dt>Building Fund</dt><dd>The care and development of our place of worship.</dd>
+                    </dl>
+                    <p class="giving-aside-note">Questions about a gift? Call <a href="tel:{{ church_info.phone|replace(' ', '') }}">{{ church_info.phone }}</a>.</p>
+                </aside>
+            </div>
+            <div class="col-lg-8 order-1 order-lg-1">
+                <div class="giving-card">
+                    <h2 class="display-heading giving-title">Your gift</h2>
+                    <div id="givingAlert"></div>
+                    <form id="givingForm" data-paystack-key="{{ paystack_public_key }}" data-thank-you-url="{{ url_for('main.giving_thank_you') }}">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="givingAmount" class="form-label">Amount (GHS)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">₵</span>
+                                    <input type="number" class="form-control" id="givingAmount" placeholder="Enter Amount" step="0.01" min="0" required>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="givingType" class="form-label">Giving Type</label>
+                                <select class="form-select" id="givingType" required>
+                                    <option value="">Select giving type</option>
+                                    <option value="tithe">Tithe</option>
+                                    <option value="offering">Offering</option>
+                                    <option value="missions">Missions</option>
+                                    <option value="building_fund">Building Fund</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="donorName" class="form-label">Full Name</label>
+                                <input type="text" class="form-control" id="donorName" placeholder="Enter Fullname" required>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="donorEmail" class="form-label">Email Address</label>
+                                <input type="email" class="form-control" id="donorEmail" placeholder="Enter a valid Email" required>
+                            </div>
+                        </div>
+
+                        <!-- Quick Amount Buttons -->
+                        <div class="quick-amounts mt-4">
+                            <p class="quick-label" id="quickAmountsLabel">Or pick an amount</p>
+                            <div class="d-flex gap-2 flex-wrap" role="group" aria-labelledby="quickAmountsLabel">
+                                <button type="button" class="btn btn-outline-primary quick-amount-btn" data-amount="50">₵50</button>
+                                <button type="button" class="btn btn-outline-primary quick-amount-btn" data-amount="100">₵100</button>
+                                <button type="button" class="btn btn-outline-primary quick-amount-btn" data-amount="200">₵200</button>
+                                <button type="button" class="btn btn-outline-primary quick-amount-btn" data-amount="500">₵500</button>
+                                <button type="button" class="btn btn-outline-primary quick-amount-btn" data-amount="1000">₵1000</button>
+                            </div>
+                        </div>
+
+                        <p class="giving-secure">
+                            <i class="fas fa-lock" aria-hidden="true"></i> Payments are processed securely by Paystack.
+                            Your giving is confidential, and a receipt will be sent to your email.
+                        </p>
+
+                        <button type="submit" class="btn-primary-gold w-100 justify-content-center">Give now</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script src="https://js.paystack.co/v1/inline.js"></script>
+<!-- The giving flow (Paystack popup, verify, redirect to the receipt page) lives in static/js/main.js: initializeGivingForm(). -->
+
+{% endblock %}

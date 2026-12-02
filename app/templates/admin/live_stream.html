@@ -1,0 +1,54 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}Live Stream - Admin{% endblock %}
+{% block page_title %}Live stream{% endblock %}
+
+{% block page_intro %}When the stream is on, a live video section appears on the public homepage. Turn it off when the service ends.{% endblock %}
+
+{% block content %}
+<form method="POST" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Status</h2>
+            <p class="form-section-text">Takes effect as soon as you save.</p>
+        </div>
+        <div class="switch-row">
+            <div class="form-check form-switch">
+                {{ form.is_live(class="form-check-input", role="switch") }}
+                <label class="form-check-label" for="{{ form.is_live.id }}">Go live</label>
+            </div>
+            <span class="switch-state">
+                {% if setting and setting.is_live %}Currently live on the website{% else %}Currently off{% endif %}
+            </span>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Stream link</h2>
+            <p class="form-section-text">Copy the link from YouTube once the live stream has been scheduled.</p>
+        </div>
+        <div>
+            {{ field(form.youtube_url, placeholder="https://www.youtube.com/watch?v=...", help="A youtube.com or youtu.be link to the live stream.", inputmode="url") }}
+        </div>
+    </div>
+
+    {% if setting and setting.is_live and setting.youtube_url %}
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Preview</h2>
+            <p class="form-section-text">What visitors see on the homepage right now.</p>
+        </div>
+        <div class="ratio ratio-16x9" style="border-radius:8px; overflow:hidden; background:#000;">
+            <iframe src="{{ youtube_embed_url(setting.youtube_url) }}" title="Live stream preview" allowfullscreen></iframe>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">Save</button>
+    </div>
+</form>
+{% endblock %}

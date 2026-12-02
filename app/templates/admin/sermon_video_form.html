@@ -1,0 +1,42 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}{{ 'Edit' if sermon else 'Add' }} Video Sermon - Admin{% endblock %}
+{% block page_title %}{{ 'Edit video sermon' if sermon else 'Add video sermon' }}{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.video_sermons_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All video sermons</a>{% endblock %}
+
+{% block content %}
+<form method="POST" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Sermon</h2>
+            <p class="form-section-text">Title, preacher and the date it was preached.</p>
+        </div>
+        <div>
+            {{ field(form.title) }}
+            <div class="form-grid-2">
+                {{ field(form.preacher) }}
+                {{ field(form.sermon_date, type="date") }}
+            </div>
+            {{ field(form.message, optional=True, rows=4, help="A sentence or two shown under the video.") }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Video</h2>
+            <p class="form-section-text">The video stays on YouTube; the website embeds it.</p>
+        </div>
+        <div>
+            {{ field(form.youtube_url, placeholder="https://www.youtube.com/watch?v=...", help="A youtube.com or youtu.be link.", inputmode="url") }}
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">{{ 'Save changes' if sermon else 'Add video sermon' }}</button>
+        <a href="{{ url_for('admin.video_sermons_list') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, role_pill, pager %}
+{% block title %}Login History - Admin{% endblock %}
+{% block page_title %}Login history{% endblock %}
+
+{% block page_intro %}Every sign-in to the admin area, newest first.{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">IP address</th></tr></thead>
+            <tbody>
+                {% for log in logins %}
+                <tr>
+                    <td class="cell-primary">{{ log.admin.username }}</td>
+                    <td>{{ role_pill(log.admin) }}</td>
+                    <td class="nowrap">{{ log.login_at.strftime('%d %b %Y') }}</td>
+                    <td class="nowrap tabular">{{ log.login_at.strftime('%H:%M:%S') }}</td>
+                    <td class="cell-muted tabular">{{ log.ip_address or '—' }}</td>
+                </tr>
+                {% else %}
+                {{ empty_row(5, 'fa-clock-rotate-left', 'No sign-ins recorded yet') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.login_history', request.args) }}
+</section>
+{% endblock %}

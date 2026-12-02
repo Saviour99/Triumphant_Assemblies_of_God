@@ -1,0 +1,52 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row %}
+{% block title %}E-Books - Admin{% endblock %}
+{% block page_title %}E-books{% endblock %}
+
+{% block page_intro %}Worship and leadership reading. Only upload PDFs you have the rights to share; titles without a file still show on the website, just without a download button.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.ebook_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add e-book</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col"><span class="visually-hidden">Cover</span></th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">File</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for e in ebooks %}
+                <tr>
+                    <td style="width:60px;">
+                        {% if e.thumbnail_filename %}
+                            <img src="{{ url_for('static', filename=e.thumbnail_filename) }}" alt="" class="cell-thumb">
+                        {% else %}
+                            <span class="cell-thumb-empty" aria-hidden="true"><i class="fa-solid fa-book"></i></span>
+                        {% endif %}
+                    </td>
+                    <td><span class="cell-primary">{{ e.title }}</span><span class="cell-sub">{{ e.author }}</span></td>
+                    <td><span class="tag-pill">{{ e.category|title }}</span></td>
+                    <td class="nowrap">
+                        {% if e.file_path %}
+                            <a href="{{ url_for('static', filename=e.file_path) }}" target="_blank" rel="noopener">Open PDF <i class="fa-solid fa-arrow-up-right-from-square fa-xs" aria-hidden="true"></i></a>
+                        {% else %}
+                            <span class="cell-muted">No file</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="row-actions">
+                            <a href="{{ url_for('admin.ebook_edit', ebook_id=e.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                            <form action="{{ url_for('admin.ebook_delete', ebook_id=e.id) }}" method="POST" class="confirm-delete" data-confirm-message="Delete &quot;{{ e.title }}&quot;? Its PDF and cover are removed too. This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(5, 'fa-book', 'No e-books yet', 'Add a title to list it on the website’s reading page.', url_for('admin.ebook_add'), 'Add e-book') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill, pager %}
+{% block title %}Giving - Admin{% endblock %}
+{% block page_title %}Giving{% endblock %}
+
+{% block page_intro %}Fund totals count completed gifts only. Pick a fund or status to filter the list below.{% endblock %}
+
+{% block content %}
+{# Per-fund totals (completed only). Clicking one filters the table. #}
+<section class="kpi-strip fund-strip" aria-label="Totals by fund">
+    {% for t in giving_types %}
+    <a href="{{ url_for('admin.giving_list', status=status_filter, type=t) }}" class="kpi {% if type_filter == t %}is-selected{% endif %}" {% if type_filter == t %}aria-current="true"{% endif %}>
+        <span class="kpi-label">{{ t|replace('_', ' ')|title }}</span>
+        <span class="kpi-value">₵{{ '{:,.2f}'.format(type_totals.get(t, 0) or 0) }}</span>
+    </a>
+    {% endfor %}
+</section>
+
+<section class="panel panel-table">
+    <div class="filter-bar" role="navigation" aria-label="Filter giving">
+        <div class="filter-group">
+            <span class="filter-group-label">Status</span>
+            <div class="segmented">
+                <a href="{{ url_for('admin.giving_list', type=type_filter) }}" class="{% if not status_filter %}active{% endif %}" {% if not status_filter %}aria-current="true"{% endif %}>All</a>
+                <a href="{{ url_for('admin.giving_list', status='completed', type=type_filter) }}" class="{% if status_filter == 'completed' %}active{% endif %}" {% if status_filter == 'completed' %}aria-current="true"{% endif %}>Completed</a>
+                <a href="{{ url_for('admin.giving_list', status='pending', type=type_filter) }}" class="{% if status_filter == 'pending' %}active{% endif %}" {% if status_filter == 'pending' %}aria-current="true"{% endif %}>Pending</a>
+                <a href="{{ url_for('admin.giving_list', status='failed', type=type_filter) }}" class="{% if status_filter == 'failed' %}active{% endif %}" {% if status_filter == 'failed' %}aria-current="true"{% endif %}>Failed</a>
+            </div>
+        </div>
+        <div class="filter-group">
+            <span class="filter-group-label">Fund</span>
+            <div class="segmented">
+                <a href="{{ url_for('admin.giving_list', status=status_filter) }}" class="{% if not type_filter %}active{% endif %}" {% if not type_filter %}aria-current="true"{% endif %}>All</a>
+                {% for t in giving_types %}
+                <a href="{{ url_for('admin.giving_list', status=status_filter, type=t) }}" class="{% if type_filter == t %}active{% endif %}" {% if type_filter == t %}aria-current="true"{% endif %}>{{ t|replace('_', ' ')|title }}</a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-head">
+        <h2 class="panel-title">
+            {{ pagination.total }} transaction{{ 's' if pagination.total != 1 }}
+            <span class="panel-sub">
+                {%- if type_filter or status_filter -%}
+                    {{ (status_filter|title ~ ' ') if status_filter }}{{ type_filter|replace('_', ' ')|title if type_filter else 'all funds' }}
+                {%- else -%}
+                    All funds, every status
+                {%- endif -%}
+            </span>
+        </h2>
+        <div class="text-end">
+            <span class="panel-sub mt-0">Total shown</span>
+            <span class="total-figure">₵{{ '{:,.2f}'.format(filtered_total) }}</span>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">Date</th><th scope="col">Donor</th><th scope="col">Fund</th><th scope="col" class="num">Amount</th><th scope="col">Status</th><th scope="col">Member</th></tr></thead>
+            <tbody>
+                {% for d in donations %}
+                <tr>
+                    <td class="nowrap">{{ d.created_at.strftime('%d %b %Y') }}<span class="cell-sub tabular">{{ d.created_at.strftime('%H:%M') }}</span></td>
+                    <td><span class="cell-primary">{{ d.donor_name | title }}</span><span class="cell-sub">{{ d.donor_email }}</span></td>
+                    <td class="nowrap">{{ d.giving_type|replace('_', ' ')|title }}</td>
+                    <td class="num">₵{{ '{:,.2f}'.format(d.amount) }}</td>
+                    <td>{{ status_pill(d.status) }}</td>
+                    <td class="nowrap">
+                        {% if d.member_id %}
+                            <a href="{{ url_for('admin.member_profile', member_id=d.member_id) }}">View profile</a>
+                        {% else %}<span class="cell-muted">Guest</span>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(6, 'fa-filter', 'No gifts match these filters', 'Try a different fund or status.' if (type_filter or status_filter) else 'Gifts made through the website will appear here.', url_for('admin.giving_list') if (type_filter or status_filter) else None, 'Clear filters') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.giving_list', request.args) }}
+</section>
+{% endblock %}
