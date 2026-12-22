@@ -11,11 +11,11 @@
 {% macro event_rows(events, empty_title, empty_text, add_url) %}
     {% for e in events %}
     <tr>
-        <td style="width:60px;">
-            {% if e.image_filename %}
-                <img src="{{ url_for('static', filename=e.image_filename) }}" alt="" class="cell-thumb">
+        <td style="width:76px;">
+            {% if e.image_src %}
+                <span class="thumb-frame media-frame media-frame--4x3"><img class="media-frame__img" src="{{ e.image_src }}" alt="" width="64" height="48" loading="lazy"><span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-calendar-days"></i></span></span>
             {% else %}
-                <span class="cell-thumb-empty" aria-hidden="true"><i class="fa-solid fa-calendar-days"></i></span>
+                <span class="thumb-frame media-frame media-frame--4x3 is-empty" aria-hidden="true"><span class="media-frame__fallback"><i class="fa-solid fa-calendar-days"></i></span></span>
             {% endif %}
         </td>
         <td><span class="cell-primary">{{ e.title }}</span>{% if e.location %}<span class="cell-sub">{{ e.location }}</span>{% endif %}</td>

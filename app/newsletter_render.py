@@ -36,11 +36,11 @@ TRAILING_PUNCT = '.,;:!?)]}'
 # explicit escape() call. Nothing user-supplied is ever wrapped in Markup().
 # Inline styles: email clients strip <style> blocks unpredictably, so the
 # look lives on each element.
-P_TAG = Markup('<p style="margin:0 0 18px 0;font-family:Georgia,\'Times New Roman\',serif;'
-               'font-size:17px;line-height:1.65;color:#2B3345;">{0}</p>')
-UL_TAG = Markup('<ul style="margin:0 0 18px 0;padding:0 0 0 22px;font-family:Georgia,\'Times New Roman\',serif;'
-                'font-size:17px;line-height:1.65;color:#2B3345;">{0}</ul>')
-LI_TAG = Markup('<li style="margin:0 0 8px 0;padding:0;">{0}</li>')
+P_TAG = Markup('<p style="margin:0 0 20px 0;font-family:Arial,Helvetica,sans-serif;'
+               'font-size:16px;line-height:1.7;color:#2B3345;">{0}</p>')
+UL_TAG = Markup('<ul style="margin:0 0 20px 0;padding:0 0 0 22px;font-family:Arial,Helvetica,sans-serif;'
+                'font-size:16px;line-height:1.7;color:#2B3345;">{0}</ul>')
+LI_TAG = Markup('<li style="margin:0 0 10px 0;padding:0 0 0 4px;">{0}</li>')
 A_TAG = Markup('<a href="{0}" style="color:#0D2B6B;text-decoration:underline;" target="_blank">{1}</a>')
 STRONG_TAG = Markup('<strong>{0}</strong>')
 BR = Markup('<br>')
@@ -141,16 +141,24 @@ def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
     plain transactional email has no unsubscribe placeholder substitution,
     so the link points at the website instead.
 
-    mode='preview' (the admin's in-page preview): unsubscribe is a dummy
-    link, and if SITE_URL isn't set yet the logo falls back to a
-    site-relative URL (it's shown inside an iframe srcdoc on our own admin
-    page, which resolves it against our origin).
+    mode='preview' (the admin's in-page preview, shown in a sandboxed
+    iframe srcdoc on our own admin page): images use a site-relative URL
+    (/static/...), which the iframe resolves against the admin page's own
+    origin, so the logo shows even when SITE_URL isn't set locally. The
+    unsubscribe link is a dummy.
+
+    In test/broadcast mode, if SITE_URL isn't set the logo is left out
+    rather than sent as a relative URL no inbox could load.
     """
     from app.newsletter_resend import site_url, UNSUBSCRIBE_PLACEHOLDER
+    from app.site_settings import get_church_info
 
     base = site_url()
-    logo_path = url_for('static', filename='img/logo2.png')
-    logo_url = (base + logo_path) if base else logo_path
+    logo_path = url_for('static', filename='img/logo2.png')  # relative
+    if mode == 'preview':
+        logo_url = logo_path
+    else:
+        logo_url = (base + logo_path) if base else ''
 
     if mode == 'broadcast':
         unsubscribe_url = UNSUBSCRIBE_PLACEHOLDER
@@ -159,6 +167,7 @@ def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
     else:
         unsubscribe_url = '#'
 
+    now = datetime.now(timezone.utc)
     cta_ok = bool(cta_label and cta_url and is_http_url(cta_url))
     return render_template(
         'email/newsletter.html',
@@ -170,5 +179,8 @@ def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
         logo_url=logo_url,
         site_url=base,
         unsubscribe_url=unsubscribe_url,
-        year=datetime.now(timezone.utc).year,
+        mode=mode,
+        church=get_church_info(),
+        issue_label=now.strftime('%B %Y'),
+        year=now.year,
     )

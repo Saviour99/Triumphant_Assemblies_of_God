@@ -1,5 +1,6 @@
 {% extends "admin/base.html" %}
 {% from "admin/_macros.html" import status_pill %}
+{% from "admin/_email_preview.html" import email_preview with context %}
 {% block title %}{{ campaign.subject }} - Newsletter - Admin{% endblock %}
 {% block page_title %}Newsletter{% endblock %}
 
@@ -26,11 +27,11 @@
                 {{ status_pill(campaign.status, {'draft': 'Draft', 'sending': 'Sending', 'sent': 'Sent', 'failed': 'Not sent'}[campaign.status] if campaign.status in ('draft','sending','sent','failed') else None) }}
             </div>
             <dl class="detail-list nl-detail">
-                <div><dt>Written by</dt><dd>{{ campaign.author.username if campaign.author else '—' }}</dd></div>
-                <div><dt>Created</dt><dd>{{ campaign.created_at.strftime('%d %b %Y, %H:%M') if campaign.created_at else '—' }}</dd></div>
+                <div><dt>Written by</dt><dd>{{ campaign.author.username if campaign.author else '–' }}</dd></div>
+                <div><dt>Created</dt><dd>{{ campaign.created_at.strftime('%d %b %Y, %H:%M') if campaign.created_at else '–' }}</dd></div>
                 {% if campaign.status == 'sent' %}
-                <div><dt>Sent</dt><dd>{{ campaign.sent_at.strftime('%d %b %Y, %H:%M') if campaign.sent_at else '—' }}</dd></div>
-                <div><dt>Recipients</dt><dd class="tabular">{{ campaign.recipient_count if campaign.recipient_count is not none else '—' }}</dd></div>
+                <div><dt>Sent</dt><dd>{{ campaign.sent_at.strftime('%d %b %Y, %H:%M') if campaign.sent_at else '–' }}</dd></div>
+                <div><dt>Recipients</dt><dd class="tabular">{{ campaign.recipient_count if campaign.recipient_count is not none else '–' }}</dd></div>
                 {% else %}
                 <div><dt>Subscribers now</dt><dd class="tabular">{{ subscriber_count }}</dd></div>
                 {% endif %}
@@ -40,6 +41,18 @@
             <div class="nl-error" role="alert">
                 <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
                 <div><strong>The last send attempt failed.</strong> Resend said: {{ campaign.error }}</div>
+            </div>
+            {% elif campaign.status == 'sending' and stuck %}
+            <div class="nl-error nl-stuck" role="status">
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                <div>
+                    <strong>This newsletter has been "sending" for over 15 minutes.</strong>
+                    The send was probably interrupted. We'll check with Resend first: if it actually went out it's marked as sent, otherwise as not sent so you can try again.
+                    <form method="POST" action="{{ url_for('admin.newsletter_unstick', campaign_id=campaign.id) }}" class="mt-2 mb-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-admin-quiet btn-sm" data-once><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Mark as not sent</button>
+                    </form>
+                </div>
             </div>
             {% elif campaign.status == 'sending' %}
             <p class="panel-note nl-note-flat">This newsletter is being handed to Resend. Refresh in a moment.</p>
@@ -79,12 +92,7 @@
         {% endif %}
     </div>
 
-    <section class="panel nl-preview" aria-labelledby="nlPreviewTitle">
-        <div class="panel-head"><h2 class="panel-title" id="nlPreviewTitle">Email preview</h2></div>
-        <div class="nl-preview-frame">
-            <iframe title="Email preview" sandbox="" srcdoc="{{ preview_html }}"></iframe>
-        </div>
-    </section>
+    {{ email_preview(preview_html, campaign.subject, campaign.preview_text, preview_snippet) }}
 </div>
 {% endblock %}
 

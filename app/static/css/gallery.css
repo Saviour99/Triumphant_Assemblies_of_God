@@ -1,0 +1,235 @@
+/* Public /gallery page: jump nav, album chips, uniform photo grid, video
+   cards with a click-to-load YouTube facade, and the photo lightbox
+   (static/js/gallery.js). Uses the style.css tokens and .media-frame. */
+
+/* ---------- Jump nav (Photos / Videos) ---------- */
+.gallery-jump {
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    padding: 0;
+}
+.gallery-jump ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 0.25rem;
+}
+.gallery-jump a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.9rem 1rem;
+    font-weight: 600;
+    color: var(--royal);
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+}
+.gallery-jump a:hover,
+.gallery-jump a:focus-visible { border-bottom-color: var(--gold); color: var(--night); }
+.gallery-count {
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    background: var(--mist);
+    color: var(--ink-soft);
+}
+
+.gallery-section { scroll-margin-top: 5.5rem; }  /* clears the sticky navbar */
+.gallery-section--videos { background: var(--mist); }
+
+/* ---------- Album chips ---------- */
+.gallery-chips {
+    list-style: none;
+    margin: 0 0 2rem;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.gallery-chip {
+    display: inline-block;
+    padding: 0.4rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.gallery-chip:hover { border-color: var(--gold); color: var(--night); }
+.gallery-chip.is-active {
+    background: var(--royal);
+    border-color: var(--royal);
+    color: #fff;
+}
+
+/* ---------- Photo grid (uniform 4:3 frames, no masonry) ---------- */
+.gallery-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+}
+.gallery-photo {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--radius-m);
+}
+.gallery-photo .media-frame { border-radius: var(--radius-m); }
+.gallery-photo .media-frame__img { transition: transform 0.35s ease; }
+.gallery-photo:hover .media-frame__img { transform: scale(1.04); }
+.gallery-photo:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.gallery-photo-caption { display: block; padding: 0.55rem 0.1rem 0; }
+.gallery-photo-title {
+    display: block;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ink);
+}
+.gallery-photo-album { display: block; font-size: 0.85rem; color: var(--gold-ink); font-weight: 600; }
+
+@media (max-width: 991.98px) { .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) { .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; } }
+@media (prefers-reduced-motion: reduce) {
+    .gallery-photo .media-frame__img { transition: none; }
+    .gallery-photo:hover .media-frame__img { transform: none; }
+}
+
+/* ---------- Pager ---------- */
+.gallery-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem 1.25rem;
+    margin-top: 2.5rem;
+}
+.gallery-pager-info { color: var(--ink-soft); font-weight: 600; }
+
+/* ---------- Videos ---------- */
+.video-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+}
+@media (max-width: 991.98px) { .video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .video-grid { grid-template-columns: 1fr; } }
+.video-card {
+    background: #fff;
+    border-radius: var(--radius-m);
+    overflow: hidden;
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+}
+.video-frame { border-radius: 0; background: var(--night); }
+.video-frame video.media-frame__img { object-fit: contain; background: #000; }
+.video-frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+.video-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(180deg, rgba(6, 23, 61, 0) 40%, rgba(6, 23, 61, 0.45) 100%);
+    color: #fff;
+    text-decoration: none;
+}
+.video-play-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 4rem;
+    height: 4rem;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--night);
+    font-size: 1.35rem;
+    padding-left: 0.2rem;
+    box-shadow: 0 6px 24px rgba(6, 23, 61, 0.35);
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+.video-play:hover .video-play-icon,
+.video-play:focus-visible .video-play-icon { transform: scale(1.08); background: var(--gold-soft); }
+.video-play:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+.video-body { padding: 1rem 1.15rem 1.25rem; }
+.video-title { font-size: 1.25rem; margin: 0 0 0.25rem; }
+.video-date { font-size: 0.9rem; font-weight: 600; color: var(--gold-ink); margin: 0 0 0.35rem; }
+.video-desc { color: var(--ink-soft); margin: 0; font-size: 0.98rem; }
+
+/* ---------- Lightbox ---------- */
+.lightbox-open { overflow: hidden; }
+.lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3.5rem 4.5rem;
+    background: rgba(6, 23, 61, 0.94);
+    color: #fff;
+}
+.lightbox[hidden] { display: none; }
+.lightbox-figure {
+    margin: 0;
+    max-width: 100%;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.85rem;
+}
+.lightbox-img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 10rem);
+    object-fit: contain;
+    border-radius: var(--radius-s);
+    background: rgba(255, 255, 255, 0.04);
+}
+.lightbox-caption { text-align: center; max-width: 60ch; font-size: 1rem; line-height: 1.5; }
+.lightbox-caption .lightbox-date { display: block; color: var(--gold-soft); font-size: 0.875rem; font-weight: 600; }
+.lightbox-counter { position: absolute; top: 1.1rem; left: 1.25rem; font-weight: 600; font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); }
+.lightbox-btn {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(6, 23, 61, 0.6);
+    color: #fff;
+    font-size: 1.15rem;
+    cursor: pointer;
+}
+.lightbox-btn:hover { background: var(--gold); color: var(--night); border-color: var(--gold); }
+.lightbox-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.lightbox-close { top: 0.75rem; right: 0.75rem; }
+.lightbox-prev { left: 0.75rem; top: 50%; transform: translateY(-50%); }
+.lightbox-next { right: 0.75rem; top: 50%; transform: translateY(-50%); }
+.lightbox-btn[hidden] { display: none; }
+@media (max-width: 575.98px) {
+    .lightbox { padding: 3.5rem 0.75rem 5rem; }
+    .lightbox-prev, .lightbox-next { top: auto; bottom: 1rem; transform: none; }
+    .lightbox-prev { left: calc(50% - 3.5rem); }
+    .lightbox-next { right: calc(50% - 3.5rem); }
+}

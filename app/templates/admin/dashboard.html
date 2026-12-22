@@ -23,6 +23,7 @@
     'video_sermons': 'admin.video_sermons_list', 'audio_sermons': 'admin.audio_sermons_list',
     'devotions': 'admin.devotions_list', 'ebooks': 'admin.ebooks_list',
     'testimonies': 'admin.testimonies_list', 'events': 'admin.events_list',
+    'executives': 'admin.executives_list', 'gallery': 'admin.gallery_photos',
 } -%}
 <section class="panel">
     <div class="panel-head">
@@ -170,7 +171,7 @@
                     <td>{{ role_pill(log.admin) }}</td>
                     <td class="nowrap">{{ log.login_at.strftime('%d %b %Y') }}</td>
                     <td class="nowrap tabular">{{ log.login_at.strftime('%H:%M:%S') }}</td>
-                    <td class="cell-muted tabular">{{ log.ip_address or '—' }}</td>
+                    <td class="cell-muted tabular">{{ log.ip_address or '–' }}</td>
                 </tr>
                 {% else %}
                 <tr class="empty-row"><td colspan="5"><div class="empty-state"><p class="empty-title">No sign-ins recorded yet.</p></div></td></tr>

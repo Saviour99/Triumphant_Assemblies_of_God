@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "public/_page_header.html" import page_header %}
 
 {# Thank-you / receipt page shown after the Paystack popup on /giving.
    Rendered by main.giving_thank_you, which passes only the `gift` dict
@@ -22,11 +23,11 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/payment.css') }}">
 {% endblock %}
 {% block body_class %}page-payment{% endblock %}
+{% block page_banner_image %}img/pages/payment.jpg{% endblock %}
 {% block footer_band %}{% endblock %}
 
 {% block content %}
-<section class="page-header pay-header" aria-labelledby="payTitle">
-    <div class="container">
+{% call page_header(self.page_banner_image()) %}
         <p class="pay-eyebrow">Online giving</p>
         <h1 id="payTitle">
             {%- if status == 'completed' -%}
@@ -50,8 +51,7 @@
                 The link may be incomplete or out of date. If you've just given, your Paystack email receipt has the details.
             {%- endif -%}
         </p>
-    </div>
-</section>
+{% endcall %}
 
 <section class="pay-page">
     <div class="container">
@@ -69,13 +69,13 @@
                     {% elif status == 'pending' %}
                     <span class="pay-spinner"></span>
                     {% else %}
-                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
                     {% endif %}
                 </div>
 
                 <header class="pay-card-head">
                     <p class="pay-church">Triumphant Assemblies of God</p>
-                    <p class="pay-address">Dansoman, between Atomic and Glefe, Accra, Ghana</p>
+                    <p class="pay-address">{{ church_info.address }}</p>
                     <h2 id="payCardTitle" class="pay-card-title">{% if status == 'completed' %}Giving receipt{% else %}Gift details{% endif %}</h2>
                 </header>
 
@@ -90,7 +90,7 @@
                     </div>
                     <div>
                         <dt>Date</dt>
-                        <dd>{% if gift.given_at %}<time datetime="{{ gift.given_at.isoformat() }}">{{ gift.given_at.day }} {{ gift.given_at.strftime('%B %Y, %H:%M') }} GMT</time>{% else %}&mdash;{% endif %}</dd>
+                        <dd>{% if gift.given_at %}<time datetime="{{ gift.given_at.isoformat() }}">{{ gift.given_at.day }} {{ gift.given_at.strftime('%B %Y, %H:%M') }} GMT</time>{% else %}&ndash;{% endif %}</dd>
                     </div>
                     <div>
                         <dt>Status</dt>

@@ -1,0 +1,13 @@
+{#- phone_links(raw): number as a tel: link plus a WhatsApp (wa.me) link;
+    an en dash when there's no number. Uses the phone_* filters registered
+    in app/admin_phone_numbers.py. -#}
+{% macro phone_links(raw) -%}
+{%- set raw = (raw or '') | trim -%}
+{%- if raw -%}
+{%- set tel = raw | phone_tel -%}{%- set wa = raw | phone_wa -%}
+<span class="phone-links">
+    {%- if tel -%}<a href="tel:{{ tel }}" class="phone-num tabular">{{ raw | phone_display }}</a>{%- else -%}<span class="phone-num tabular">{{ raw }}</span>{%- endif -%}
+    {%- if wa %} <a href="https://wa.me/{{ wa }}" class="phone-wa" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp {{ raw | phone_display }}" title="Chat on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>{%- endif -%}
+</span>
+{%- else -%}<span class="cell-muted">–</span>{%- endif -%}
+{%- endmacro %}

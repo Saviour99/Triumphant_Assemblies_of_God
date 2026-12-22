@@ -19,7 +19,7 @@
                     <td>
                         <div class="d-flex align-items-center gap-3">
                             {% if a.avatar_filename %}
-                                <img src="{{ url_for('static', filename=a.avatar_filename) }}" class="admin-avatar admin-avatar-sm" alt="">
+                                <span class="admin-avatar admin-avatar-sm media-frame media-frame--circle"><img class="media-frame__img" src="{{ url_for('static', filename=a.avatar_filename) }}" alt="" width="32" height="32" loading="lazy"><span class="media-frame__fallback" aria-hidden="true">{{ a.username[:1] }}</span></span>
                             {% else %}
                                 <span class="admin-avatar admin-avatar-sm admin-avatar-placeholder" aria-hidden="true">{{ a.username[:1] }}</span>
                             {% endif %}

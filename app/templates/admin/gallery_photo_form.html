@@ -1,0 +1,48 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}Edit photo - Gallery - Admin{% endblock %}
+{% block page_title %}Edit photo{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_gallery.css') }}">{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.gallery_photos') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All gallery photos</a>{% endblock %}
+
+{% block content %}
+<form method="POST" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Photo</h2>
+            <p class="form-section-text">To change the picture itself, delete this photo and upload the new one.</p>
+        </div>
+        <div>
+            <span class="gallery-edit-preview media-frame media-frame--4x3"><img class="media-frame__img" src="{{ photo.image_src }}" alt="{{ photo.caption or 'Gallery photo' }}" width="320" height="240"><span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-image"></i></span></span>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Details</h2>
+            <p class="form-section-text">The caption is also read aloud to visitors using screen readers, so describe what the photo shows.</p>
+        </div>
+        <div>
+            {{ field(form.caption, optional=True) }}
+            {{ field(form.album, optional=True, list='gallery-albums', autocomplete='off') }}
+            <datalist id="gallery-albums">
+                {% for a in albums %}<option value="{{ a }}">{% endfor %}
+            </datalist>
+            {{ field(form.taken_on, optional=True) }}
+            <div class="form-check">
+                {{ form.is_published(class="form-check-input") }}
+                <label class="form-check-label" for="{{ form.is_published.id }}">Show on the website</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">Save changes</button>
+        <a href="{{ url_for('admin.gallery_photos') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

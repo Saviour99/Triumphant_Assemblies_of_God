@@ -1671,9 +1671,6 @@ section { padding: 100px 0; }
 }
 
 @media (max-width: 768px) {
-    .map-container {
-        height: 300px;
-    }
 
     .quick-amounts {
         text-align: center;
@@ -1720,15 +1717,7 @@ section { padding: 100px 0; }
 
 .ebook-thumbnail {
     flex-shrink: 0;
-    width: 90px;
-    height: 130px;
-}
-
-.ebook-thumbnail img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 6px;
+    width: 90px;            /* height from .media-frame--cover (2:3) */
     box-shadow: var(--shadow-sm);
 }
 
@@ -1789,7 +1778,6 @@ section { padding: 100px 0; }
 
     .ebook-thumbnail {
         width: 90px;
-        height: 130px;
     }
 }
 
@@ -1883,90 +1871,6 @@ section { padding: 100px 0; }
     margin-top: 0.3rem;
 }
 
-/* Testimonial cards — quote-forward layout: large decorative quote mark,
-   serif italic quote text, attribution (avatar + name) anchored at the
-   bottom. Used on both the /blog preview carousel and /blog/testimonies
-   grid so the two pages read as one consistent design. */
-.testimony-card-v2 {
-    position: relative;
-    background: #fff;
-    border-top: 3px solid var(--gold);
-    border-radius: 14px;
-    padding: 2.75rem 1.75rem 1.75rem;
-    box-shadow: var(--shadow-md);
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-}
-
-.testimony-card-v2:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-gold);
-}
-
-.testimony-card-v2-featured {
-    max-width: 720px;
-    padding: 3rem 2.5rem 2rem;
-}
-
-.testimony-quote-icon {
-    position: absolute;
-    top: 1.1rem;
-    right: 1.5rem;
-    font-size: 2.75rem;
-    color: var(--gold);
-    opacity: 0.16;
-}
-
-.testimony-text-v2 {
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-style: italic;
-    line-height: 1.6;
-    color: var(--text-primary);
-    margin-bottom: 1.5rem;
-    position: relative;
-    z-index: 1;
-    flex-grow: 1;
-}
-
-.testimony-footer {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    border-top: 1px solid var(--border-color);
-    padding-top: 1rem;
-}
-
-.testimony-avatar-sm {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-}
-
-.testimony-avatar-placeholder-sm {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, var(--gold) 0%, var(--blue) 100%);
-    color: #fff;
-    font-size: 1.2rem;
-}
-
-.testimony-name {
-    font-family: var(--font-display);
-    font-weight: 700;
-    color: var(--blue);
-}
-
-.testimony-role {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-}
-
 .member-avatar {
     width: 110px;
     height: 110px;
@@ -2036,11 +1940,6 @@ section { padding: 100px 0; }
 }
 
 @media (max-width: 768px) {
-    .testimony-card-v2,
-    .testimony-card-v2-featured {
-        padding: 2.25rem 1.25rem 1.25rem;
-    }
-
     .post-meta {
         flex-direction: column;
         gap: 0.5rem;
@@ -4026,7 +3925,9 @@ section { padding: var(--section-y) 0; }
 #prayer { background: #fff; }
 .prayer-card { border-radius: var(--radius-m); background: var(--royal); padding: clamp(1.75rem, 4vw, 3rem); }
 .map-section { background: #fff; padding-bottom: var(--section-y); }
-.map-container iframe { display: block; }
+.map-container iframe { display: block; width: 100%; border: 0;
+    /* Responsive: wide on desktop, taller-than-thin on phones. */
+    height: auto; aspect-ratio: 16 / 9; min-height: 320px; max-height: 500px; }
 .additional-contact { background: var(--mist); }
 .channel-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; }
 .channel-list li { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.25rem 0.9rem; border-top: 1px solid var(--line); padding-top: 1.25rem; }
@@ -4048,6 +3949,9 @@ section { padding: var(--section-y) 0; }
 .quick-amount-btn.btn-outline-primary { padding: 0.55rem 1.1rem; font-weight: 600; }
 .giving-secure { display: flex; gap: 0.6rem; align-items: baseline; font-size: 0.93rem; color: var(--ink-soft); margin: 1.75rem 0 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .giving-secure i { color: var(--gold-ink); }
+.giving-setup-note { padding: 1.25rem 1.35rem; border: 1px solid var(--line); border-left: 4px solid var(--gold-ink); border-radius: 8px; color: var(--ink-soft); }
+.giving-setup-note strong { color: var(--royal); }
+.giving-setup-note i { color: var(--gold-ink); margin-right: 0.35rem; }
 .giving-aside { position: sticky; top: 6.5rem; }
 .giving-steps { padding-left: 1.2rem; margin-bottom: 2rem; }
 .giving-steps li { padding: 0.35rem 0 0.35rem 0.3rem; color: var(--ink-soft); }
@@ -4336,3 +4240,78 @@ section { padding: var(--section-y) 0; }
     .hero-week-title { grid-column: 1 / 2; align-self: center; }
     .hero-video-toggle { grid-column: 2; grid-row: 1; align-self: center; }
 }
+
+/* ==========================================================================
+   Media frames — every uploaded / admin-managed image sits inside a fixed,
+   intentional shape and is clipped to it, whatever its size or aspect.
+   Markup:
+     <div class="media-frame media-frame--circle [is-empty]">
+       <img class="media-frame__img" src="…" alt="…" width="88" height="88">
+       <span class="media-frame__fallback" aria-hidden="true">AB</span>
+     </div>
+   The frame's width comes from its context; its height from aspect-ratio,
+   so nothing shifts while the image loads. `is-empty` (set server-side when
+   there is no file, or by main.js when the file fails to load) hides the
+   <img> and shows the fallback (initials / icon) instead.
+   ========================================================================== */
+.media-frame {
+    position: relative;
+    display: block;
+    flex: none;
+    overflow: hidden;
+    aspect-ratio: var(--mf-ratio, 1 / 1);
+    border-radius: var(--radius-m, 8px);
+    background: var(--mist, #EEF1F7);
+}
+.media-frame > .media-frame__img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    object-fit: cover;
+    object-position: center;
+}
+.media-frame--circle   { --mf-ratio: 1 / 1; border-radius: 50%; }
+.media-frame--portrait { --mf-ratio: 4 / 5; }
+.media-frame--4x3      { --mf-ratio: 4 / 3; }
+.media-frame--16x9     { --mf-ratio: 16 / 9; }
+.media-frame--cover    { --mf-ratio: 2 / 3; border-radius: 6px; }
+/* Contain instead of crop (book covers carry title text that must not be
+   cut off); the neutral frame background fills the letterbox. */
+.media-frame--contain > .media-frame__img { object-fit: contain; }
+
+.media-frame__fallback {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+.media-frame.is-empty > .media-frame__img { display: none; }
+.media-frame.is-empty > .media-frame__fallback { display: flex; }
+.media-frame__fallback--icon { color: var(--ink-soft, #4A5068); font-size: 1.75rem; opacity: 0.55; }
+
+/* Event cards: 4:3 frame (matches the built-in programme photos). */
+.program-media { width: 100%; margin-bottom: 1rem; }
+.program-item.is-past .program-media .media-frame__img { filter: saturate(0.7); }
+
+/* Member avatar on the profile page: the frame carries the gold ring. */
+.member-avatar.media-frame { display: block; aspect-ratio: 1 / 1; height: auto; }
+.member-avatar.media-frame > .media-frame__fallback {
+    background: linear-gradient(135deg, var(--gold) 0%, var(--blue) 100%);
+    color: #fff;
+    font-size: 2.6rem;
+}
+
+/* "My testimonies" list on the member profile: small round thumbnail. */
+.my-tm-thumb { width: 48px; }
+.my-tm-thumb > .media-frame__fallback { color: var(--ink-soft, #4A5068); opacity: 0.5; }
+
+/* Member ID on the member profile page (members.member_code). */
+.member-code { letter-spacing: 0.12em; font-variant-numeric: tabular-nums; user-select: all; }

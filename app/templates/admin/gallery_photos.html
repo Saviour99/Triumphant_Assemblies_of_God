@@ -1,0 +1,91 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field, status_pill, pager %}
+{% from "admin/_gallery_tabs.html" import gallery_tabs with context %}
+{% block title %}Gallery photos - Admin{% endblock %}
+{% block page_title %}Gallery{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_gallery.css') }}">{% endblock %}
+
+{% block page_intro %}Photos and videos of church life for the website's Gallery page. Every admin account can add and delete them.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('main.gallery') }}" class="btn btn-admin-quiet" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> View Gallery page</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel">
+    {{ gallery_tabs() }}
+
+    <form method="POST" enctype="multipart/form-data" novalidate class="gallery-upload" id="photo-upload">
+        {{ form.hidden_tag() }}
+        <div class="form-section">
+            <div>
+                <h2 class="form-section-title">Add photos</h2>
+                <p class="form-section-text">Choose up to {{ max_photos }} photos at once (JPG, PNG or WebP, up to 8 MB each). The caption and album below apply to the whole batch; you can change them per photo afterwards.</p>
+            </div>
+            <div>
+                <div class="field">
+                    <label class="form-label" for="photos">Photos</label>
+                    <input type="file" class="form-control" id="photos" name="photos" multiple required
+                           accept="image/jpeg,image/png,image/webp" aria-describedby="photos-help photos-summary"
+                           data-gallery-files data-max-file="{{ 8 * 1024 * 1024 }}" data-max-total="{{ request_limit }}" data-max-count="{{ max_photos }}">
+                    <div class="form-text" id="photos-help">One upload can carry about {{ (request_limit / 1048576)|round(0, 'floor')|int }} MB in total; for more, upload in several batches.</div>
+                    <p class="gallery-files-summary form-text" id="photos-summary" data-gallery-files-summary aria-live="polite"></p>
+                </div>
+                <div class="form-grid-2">
+                    {{ field(form.caption, optional=True, placeholder='e.g. Harvest thanksgiving service') }}
+                    {{ field(form.album, optional=True, list='gallery-albums', placeholder='e.g. Sunday service', autocomplete='off') }}
+                </div>
+                <datalist id="gallery-albums">
+                    {% for a in albums %}<option value="{{ a }}">{% endfor %}
+                </datalist>
+                <div class="form-grid-2">
+                    {{ field(form.taken_on, optional=True, type='date') }}
+                    <div class="field gallery-publish">
+                        <div class="form-check">
+                            {{ form.is_published(class="form-check-input") }}
+                            <label class="form-check-label" for="{{ form.is_published.id }}">Show on the website</label>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-admin-gold" data-gallery-submit><i class="fa-solid fa-upload" aria-hidden="true"></i> Upload photos</button>
+            </div>
+        </div>
+    </form>
+</section>
+
+<section class="panel mt-4" aria-labelledby="photos-heading">
+    <div class="panel-head">
+        <h2 class="panel-title" id="photos-heading">Photos{% if pagination.total %} <span class="cell-muted tabular">({{ pagination.total }})</span>{% endif %}</h2>
+    </div>
+    {% if photos %}
+    <ul class="gallery-admin-grid">
+        {% for p in photos %}
+        <li class="gallery-admin-card">
+            <span class="media-frame media-frame--4x3"><img class="media-frame__img" src="{{ p.image_src }}" alt="{{ p.caption or 'Gallery photo' }}" width="240" height="180" loading="lazy"><span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-image"></i></span></span>
+            <div class="gallery-admin-meta">
+                <span class="cell-primary">{{ p.caption or 'No caption' }}</span>
+                <span class="cell-sub">{{ p.album or 'No album' }}{% if p.taken_on %} · {{ p.taken_on.strftime('%d %b %Y') }}{% endif %}</span>
+                {{ status_pill('completed', 'Published') if p.is_published else status_pill('inactive', 'Hidden') }}
+            </div>
+            <div class="row-actions">
+                <a href="{{ url_for('admin.gallery_photo_edit', photo_id=p.id) }}" class="btn btn-sm btn-admin-quiet">Edit<span class="visually-hidden"> photo {{ p.caption or p.id }}</span></a>
+                <form action="{{ url_for('admin.gallery_photo_delete', photo_id=p.id, page=pagination.page if pagination.page > 1 else None) }}" method="POST" class="confirm-delete" data-confirm-message="Delete this photo{% if p.caption %} (&quot;{{ p.caption }}&quot;){% endif %}? The file is removed too. This can't be undone.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-admin-danger">Delete<span class="visually-hidden"> photo {{ p.caption or p.id }}</span></button>
+                </form>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+        <i class="fa-solid fa-images" aria-hidden="true"></i>
+        <p class="empty-title">No photos yet</p>
+        <p class="empty-text">Upload pictures of services, programmes and events above. They appear on the website's Gallery page.</p>
+    </div>
+    {% endif %}
+    {{ pager(pagination, url_for, 'admin.gallery_photos', request.args) }}
+</section>
+{% endblock %}
+
+{% block extra_js %}<script src="{{ url_for('static', filename='js/admin_gallery.js') }}"></script>{% endblock %}

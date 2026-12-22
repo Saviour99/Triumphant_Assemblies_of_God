@@ -39,7 +39,7 @@
         </h1>
         <p class="hero-subtitle">
             Spirit-filled worship, prayer and the Word, between Atomic and Glefe.
-            Our Sunday joint service runs from 7:00 to 10:30 AM. Come as you are.
+            {% if church_info.sunday_service %}Our Sunday {{ church_info.sunday_service.name|lower }} runs {{ church_info.sunday_service.time_display }}. {% endif %}Come as you are.
         </p>
         <div class="hero-ctas">
             <a href="#visit" class="btn-primary-gold">Plan your Sunday visit</a>
@@ -53,11 +53,9 @@
         <div class="container hero-week-inner">
             <h2 class="hero-week-title">This week at TAG</h2>
             <ol class="hero-week-list">
-                <li><span class="d">Sunday</span><span class="t">7:00 AM</span><span class="n">Joint Service</span></li>
-                <li><span class="d">Monday</span><span class="t">7:00 PM</span><span class="n">Women's Fellowship</span></li>
-                <li><span class="d">Tuesday</span><span class="t">7:00 PM</span><span class="n">Bible Studies</span></li>
-                <li><span class="d">Wednesday</span><span class="t">7:00 PM</span><span class="n">Prayer Meeting</span></li>
-                <li><span class="d">Thursday</span><span class="t">7:00 PM</span><span class="n">Youth Meeting</span></li>
+                {% for s in church_info.services %}
+                <li><span class="d">{{ s.day }}</span><span class="t">{{ s.start_display }}</span><span class="n">{{ s.name }}</span></li>
+                {% endfor %}
             </ol>
             <button type="button" class="hero-video-toggle" id="heroVideoToggle" aria-pressed="false" aria-label="Pause background video" hidden>
                 <i class="fa-solid fa-pause" aria-hidden="true"></i>
@@ -127,7 +125,7 @@
         <article class="gathering-feature">
             <img src="{{ url_for('static', filename='img/content/sunday-congregation.jpg') }}" alt="Women in the congregation singing during a Sunday service" loading="lazy">
             <div class="gathering-feature-body">
-                <p class="gathering-when">Every Sunday, 7:00 to 10:30 AM</p>
+                {% if church_info.sunday_service %}<p class="gathering-when">Every Sunday, {{ church_info.sunday_service.time_display }}</p>{% endif %}
                 <h3>Sunday Joint Service</h3>
                 <p>Worship, prayer and a message from the Word, together as one congregation. The Men's Ministry meets straight after, at 10:30 AM.</p>
                 <a href="{{ url_for('main.events') }}" class="text-link">See the full weekly schedule</a>
@@ -137,13 +135,15 @@
         <div class="gathering-pair">
             <article class="gathering-card">
                 <img src="{{ url_for('static', filename='img/content/prayer-woman-hand-raised.jpg') }}" alt="A woman with her hand raised in prayer during a church meeting" loading="lazy">
-                <p class="gathering-when">Wednesdays, 7:00 PM</p>
+                {% set _wed = church_info.services | selectattr('day', 'equalto', 'Wednesday') | first %}
+                {% if _wed %}<p class="gathering-when">Wednesdays, {{ _wed.time_display }}</p>{% endif %}
                 <h3>Midweek Prayer Meeting</h3>
                 <p>A time of intercession and spiritual renewal in the middle of the week.</p>
             </article>
             <article class="gathering-card">
                 <img src="{{ url_for('static', filename='img/content/youth-prayer.jpg') }}" alt="A young person with hands together in prayer" loading="lazy">
-                <p class="gathering-when">Thursdays, 7:00 PM</p>
+                {% set _thu = church_info.services | selectattr('day', 'equalto', 'Thursday') | first %}
+                {% if _thu %}<p class="gathering-when">Thursdays, {{ _thu.time_display }}</p>{% endif %}
                 <h3>Youth Meeting</h3>
                 <p>Young adults growing in faith and connecting with peers.</p>
             </article>
@@ -200,11 +200,11 @@
             <div class="col-lg-8">
                 <ul class="ministry-lines">
                     <li>
-                        <i class="fas fa-child" aria-hidden="true"></i>
+                        <i class="fas fa-children" aria-hidden="true"></i>
                         <div><h3>Children's Ministry</h3><p>Nurturing young hearts in the knowledge and love of Christ through age-appropriate programs.</p></div>
                     </li>
                     <li>
-                        <i class="fas fa-users" aria-hidden="true"></i>
+                        <i class="fas fa-people-group" aria-hidden="true"></i>
                         <div><h3>Youth Ministry</h3><p>Empowering young adults to grow in faith and develop leadership skills for service.</p></div>
                     </li>
                     <li>
@@ -252,13 +252,13 @@
             <div class="col-lg-5">
                 <h2 class="display-heading" id="visit-title">Plan your visit</h2>
                 <p class="visit-lede">First time at TAG? Here is what to know before Sunday.</p>
-                <a href="{{ url_for('main.contact') }}#map-section" class="btn-primary-gold">Get directions</a>
+                <a href="{{ maps_directions_url(church_info.maps_query) }}" class="btn-primary-gold" target="_blank" rel="noopener noreferrer">Get directions<span class="visually-hidden"> (opens Google Maps in a new tab)</span></a>
             </div>
             <div class="col-lg-7">
                 <dl class="visit-facts">
                     <div>
                         <dt>When</dt>
-                        <dd>Sunday Joint Service, 7:00 to 10:30 AM. Arriving a few minutes early gives you time to find a seat and settle in before worship begins.</dd>
+                        <dd>{% if church_info.sunday_service %}Sunday {{ church_info.sunday_service.name }}, {{ church_info.sunday_service.time_display }}. {% endif %}Arriving a few minutes early gives you time to find a seat and settle in before worship begins.</dd>
                     </div>
                     <div>
                         <dt>Where</dt>
@@ -270,7 +270,7 @@
                     </div>
                     <div>
                         <dt>Questions</dt>
-                        <dd>Call or WhatsApp <a href="tel:{{ church_info.phone|replace(' ', '') }}">{{ church_info.phone }}</a>, or <a href="{{ url_for('main.contact') }}">send us a message</a>.</dd>
+                        <dd>{% if church_info.whatsapp and church_info.whatsapp == church_info.phone %}Call or WhatsApp{% else %}Call{% endif %} <a href="tel:{{ church_info.phone_tel }}">{{ church_info.phone }}</a>, or <a href="{{ url_for('main.contact') }}">send us a message</a>.</dd>
                     </div>
                 </dl>
             </div>

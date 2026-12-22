@@ -1,17 +1,33 @@
-{% macro testimony_card(t, featured=False) %}
-<div class="testimony-card-v2 h-100{% if featured %} testimony-card-v2-featured mx-auto{% endif %}">
-    <i class="fa-solid fa-quote-left testimony-quote-icon" aria-hidden="true"></i>
-    <p class="testimony-text-v2">{{ t.testimony }}</p>
-    <div class="testimony-footer">
-        {% if t.image_url %}
-            <img src="{{ t.image_url }}" alt="{{ t.name }}" class="testimony-avatar-sm">
-        {% else %}
-            <div class="testimony-avatar-sm testimony-avatar-placeholder-sm"><i class="fa-solid fa-user"></i></div>
-        {% endif %}
-        <div>
-            <h6 class="testimony-name mb-0">{{ t.name }}</h6>
-            <span class="testimony-role">Church Member</span>
+{#- Testimony card. Styles: static/css/testimonies.css, behaviour (read
+    more, reveal): static/js/testimonies.js — include both on any page that
+    uses this macro. Photos are only ever the person's own uploaded photo;
+    without one we show their initials, never a stock image. -#}
+{% macro testimony_card(t, featured=False, id_prefix='tm') %}
+{%- set photo = url_for('static', filename=t.image_filename) if t.image_filename else t.image_url -%}
+{%- set when = t.submitted_at or t.created_at -%}
+{%- set text_id = id_prefix ~ '-text-' ~ t.id -%}
+<article class="tm-card{% if featured %} tm-card--rail{% endif %}" aria-labelledby="{{ id_prefix }}-name-{{ t.id }}">
+    <span class="tm-card__mark" aria-hidden="true">&ldquo;</span>
+    <header class="tm-card__who">
+        {#- Round 1:1 frame with a gold ring; any photo shape is cropped to it.
+            The initials show when there's no photo or the file is missing
+            (main.js sets .is-empty). -#}
+        <div class="tm-card__portrait media-frame media-frame--circle{% if not photo %} is-empty{% endif %}">
+            {% if photo %}
+                <img class="media-frame__img" src="{{ photo }}" alt="{{ t.name }}" width="88" height="88" loading="lazy" decoding="async">
+            {% endif %}
+            <span class="tm-card__mono media-frame__fallback" aria-hidden="true">{{ t.initials }}</span>
         </div>
-    </div>
-</div>
+        <div class="tm-card__byline">
+            <h3 class="tm-card__name" id="{{ id_prefix }}-name-{{ t.id }}">{{ t.name }}</h3>
+            {% if when %}<p class="tm-card__date"><time datetime="{{ when.strftime('%Y-%m-%d') }}">{{ when.strftime('%B %Y') }}</time></p>{% endif %}
+        </div>
+    </header>
+    <blockquote class="tm-card__quote">
+        <p class="tm-card__text" id="{{ text_id }}">{{ t.testimony }}</p>
+    </blockquote>
+    <button type="button" class="tm-card__more" aria-expanded="false" aria-controls="{{ text_id }}" hidden>
+        <span class="tm-card__more-label">Read more</span>
+    </button>
+</article>
 {% endmacro %}

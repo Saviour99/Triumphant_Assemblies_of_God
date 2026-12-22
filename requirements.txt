@@ -46,6 +46,20 @@ email-validator==2.3.0
 requests==2.34.2
 python-dateutil==2.8.2
 
+# Media compression (app/media.py: upload hooks + `flask media compress`)
+# Pillow: resize/re-encode images, strip EXIF/GPS metadata.
+# imageio-ffmpeg: ships a static ffmpeg binary in the wheel, so audio/video
+# compression works on any server without apt/brew (0.6.0 = ffmpeg 7.1,
+# with libx264/libmp3lame/aac). A system ffmpeg on PATH is the fallback.
+Pillow==13.0.0
+imageio-ffmpeg==0.6.0
+
+# Bulk member import (app/member_import.py): read .xlsx uploads, values
+# only (data_only=True, formulas never evaluated). et-xmlfile is its
+# only dependency.
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+
 # Production Server
 gunicorn==26.2.0
 gevent==26.4.0

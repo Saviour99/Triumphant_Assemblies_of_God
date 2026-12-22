@@ -3,10 +3,10 @@
     {% if show_badge %}<span class="badge bg-success mb-2">Today</span>{% endif %}
     <h3>{{ devotion.title }}</h3>
     <div class="post-meta mb-3">
-        <span class="author text-primary"><i class="fas fa-user"></i> {{ devotion.writer_name | title }}</span>
-        <span class="date ms-3"><i class="fas fa-calendar"></i> {{ devotion.devotion_date.strftime('%B %d, %Y') }}</span>
-        {% if devotion.quote %}<span class="quote ms-3"><i class="fa-solid fa-quote-left"></i> {{ devotion.quote }}</span>{% endif %}
-        <span class="badge bg-gold"><i class="fas fa-hands-praying"></i> Devotion</span>
+        <span class="author text-primary"><i class="fas fa-user-pen" aria-hidden="true"></i> {{ devotion.writer_name | title }}</span>
+        <span class="date ms-3"><i class="fas fa-calendar-days" aria-hidden="true"></i> {{ devotion.devotion_date.strftime('%B %d, %Y') }}</span>
+        {% if devotion.quote %}<span class="quote ms-3"><i class="fa-solid fa-quote-left" aria-hidden="true"></i> {{ devotion.quote }}</span>{% endif %}
+        <span class="badge bg-gold"><i class="fas fa-book-open-reader" aria-hidden="true"></i> Devotion</span>
     </div>
     <p class="lead fst-italic">"{{ devotion.quote_theme }}"</p>
     <h4 class="devotion-sub">Reflection</h4>

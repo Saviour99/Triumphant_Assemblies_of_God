@@ -1,0 +1,152 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field, empty_row, status_pill %}
+{% block title %}Integrations - Admin{% endblock %}
+{% block page_title %}Integrations{% endblock %}
+
+{% block page_intro %}API keys for payments (Paystack), email (Resend) and registration (Vynfy). Values saved here override <code>.env</code> and take effect immediately; clear a field (or remove a saved secret) to fall back to <code>.env</code>. Everything is stored encrypted.{% endblock %}
+
+{%- macro source_badge(st) -%}
+    {%- if st.needs_reentry -%}{{ status_pill('failed', 'Needs re-entering') }}
+    {%- elif st.source == 'admin' -%}{{ status_pill('completed', 'Saved') }}
+    {%- elif st.source == 'env' -%}{{ status_pill('pending', 'From .env') }}
+    {%- else -%}{{ status_pill('inactive', 'Not set') }}{%- endif -%}
+{%- endmacro -%}
+
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_integrations.css') }}">{% endblock %}
+
+{% block content %}
+<form method="POST" novalidate class="panel panel-narrow" autocomplete="off">
+    {{ form.hidden_tag() }}
+
+    {% for gid, gtitle, gintro, fnames in groups %}
+    <div class="integ-group" id="integ-{{ gid }}">
+        <div class="integ-group-head">
+            <h2 class="panel-title">{{ gtitle }}</h2>
+            {% if gid == 'payments' %}
+                {% if paystack.configured %}{{ status_pill('completed', 'Configured') }}
+                {% elif paystack.has_secret or paystack.has_public %}{{ status_pill('pending', 'Incomplete') }}
+                {% else %}{{ status_pill('inactive', 'Not set up') }}{% endif %}
+                {% if paystack.mode == 'live' %}<span class="integ-mode integ-mode-live">Live mode</span>
+                {% elif paystack.mode == 'test' %}<span class="integ-mode integ-mode-test">Test mode</span>{% endif %}
+            {% elif gid == 'email' %}
+                {% if resend_ready %}{{ status_pill('completed', 'Configured') }}{% else %}{{ status_pill('inactive', 'Not set up') }}{% endif %}
+            {% else %}
+                {% if vynfy_enabled %}{{ status_pill('completed', 'Configured') }}{% else %}{{ status_pill('inactive', 'Off (not configured)') }}{% endif %}
+            {% endif %}
+        </div>
+        <p class="panel-note">{{ gintro }}</p>
+
+        {% if gid == 'payments' %}
+            {% if paystack.mismatch %}
+            <div class="alert alert-warning integ-alert" role="alert">The secret key is in <strong>{{ paystack.secret_mode }}</strong> mode but the public key is in <strong>{{ paystack.public_mode }}</strong> mode. Use a matching pair from the same Paystack page, or payments will fail.</div>
+            {% endif %}
+        {% endif %}
+
+        {% for fname in fnames %}
+        {% set key = field_keys[fname] %}
+        {% set st = statuses[key] %}
+        {% set is_secret = fname in secret_fields %}
+        <div class="form-section">
+            <div>
+                <h3 class="form-section-title">{{ meta[key].label }}</h3>
+                <p class="form-section-text">{{ meta[key].help }}</p>
+            </div>
+            <div>
+                <p class="d-flex flex-wrap align-items-center gap-2 integ-status">
+                    {{ source_badge(st) }}
+                    {% if is_secret and st.display %}<span class="cell-muted tabular">{{ st.display }}</span>
+                    {% elif not is_secret and st.source == 'env' %}<span class="cell-muted">{{ st.display }}</span>{% endif %}
+                </p>
+                {% if st.needs_reentry %}<div class="alert alert-warning">The saved value can't be decrypted (SECRET_KEY or INTEGRATIONS_ENCRYPTION_KEY changed). Enter it again.</div>{% endif %}
+                {% if is_secret %}
+                    {{ field(form[fname], label='New ' ~ meta[key].label, optional=True, help='Never shown again after saving. Leave blank to keep the current value.', autocomplete="new-password") }}
+                {% else %}
+                    {{ field(form[fname], label=meta[key].label, optional=True, placeholder=(st.display if st.source == 'env' else '')) }}
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+
+        {% if gid == 'payments' %}
+        <div class="form-section">
+            <div>
+                <h3 class="form-section-title">Webhook and connection</h3>
+                <p class="form-section-text">In Paystack > Settings > API Keys &amp; Webhooks, set the Webhook URL below. It is signed with the secret key saved here.</p>
+            </div>
+            <div>
+                <p class="integ-webhook"><code>{{ (site_url or '') ~ url_for('api.paystack_webhook') }}</code></p>
+                <button type="submit" class="btn btn-admin-quiet" formaction="{{ url_for('admin.integration_test_paystack') }}" formnovalidate {% if not paystack.has_secret %}disabled{% endif %}><i class="fa-solid fa-plug-circle-check" aria-hidden="true"></i> Test connection</button>
+                <span class="cell-muted integ-test-note">Uses the saved secret key. Save new keys first.</span>
+            </div>
+        </div>
+        {% elif gid == 'registration' %}
+        <div class="form-section">
+            <div>
+                <h3 class="form-section-title">Connection</h3>
+                <p class="form-section-text">Checks that Vynfy accepts the saved API key. Nothing is sent to anyone: the probe carries no recipient and no message.</p>
+            </div>
+            <div>
+                <button type="submit" class="btn btn-admin-quiet" formaction="{{ url_for('admin.integration_test_vynfy') }}" formnovalidate {% if not vynfy_enabled %}disabled{% endif %}><i class="fa-solid fa-plug-circle-check" aria-hidden="true"></i> Test connection</button>
+                <span class="cell-muted integ-test-note">Save the API key first. Registration still does not call Vynfy: the OTP fields and Vynfy's API reference are pending.</span>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">Save settings</button>
+    </div>
+</form>
+
+<section class="panel panel-narrow" style="margin-top:20px;">
+    <div class="panel-head"><h2 class="panel-title">Saved values</h2></div>
+    <div class="panel-body">
+        <p class="panel-note">Remove a saved value to fall back to <code>.env</code>.</p>
+        <div class="d-flex flex-wrap gap-2">
+        {% for key, m in meta.items() if statuses[key].source == 'admin' or statuses[key].needs_reentry %}
+            <form method="POST" action="{{ url_for('admin.integration_remove') }}" style="margin:0;">
+                {{ remove_form.csrf_token }}
+                <input type="hidden" name="key" value="{{ key }}">
+                <button type="submit" class="btn btn-admin-danger btn-sm"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove saved {{ m.label|lower }}</button>
+            </form>
+        {% else %}
+            <span class="cell-muted">Nothing saved in the dashboard. All values come from <code>.env</code> (or are not set).</span>
+        {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="panel panel-narrow" style="margin-top:20px;">
+    <div class="panel-head"><h2 class="panel-title">Send a test email</h2></div>
+    <div class="panel-body">
+        <p class="panel-note">Sends a test to <strong>{{ current_user.email or 'your account email' }}</strong> using the current API key and From address. The From domain must be verified under Resend → <strong>Domains</strong>.</p>
+        <form method="POST" action="{{ url_for('admin.integration_test') }}" style="margin:0;">
+            {{ test_form.csrf_token }}
+            <button type="submit" class="btn btn-admin-quiet" {% if not test_available %}disabled{% endif %}><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send test email</button>
+            {% if not test_available %}<span class="cell-muted" style="margin-left:8px;">Unavailable: the Resend client isn't installed yet.</span>{% endif %}
+        </form>
+    </div>
+</section>
+
+<section class="panel panel-narrow panel-table" style="margin-top:20px;">
+    <div class="panel-head"><h2 class="panel-title">Recent changes</h2></div>
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">Setting</th><th scope="col">Action</th><th scope="col">By</th><th scope="col">When</th></tr></thead>
+            <tbody>
+            {% for row in recent %}
+                <tr>
+                    <td class="cell-primary">{{ meta[row.setting_key].label if row.setting_key in meta else row.setting_key }}</td>
+                    <td>{{ row.action|replace('_', ' ') }}</td>
+                    <td>{{ row.admin.username if row.admin else '–' }}</td>
+                    <td class="nowrap tabular">{{ row.changed_at.strftime('%d %b %Y %H:%M') if row.changed_at else '–' }}</td>
+                </tr>
+            {% else %}
+                {{ empty_row(4, 'fa-plug', 'No changes yet') }}
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

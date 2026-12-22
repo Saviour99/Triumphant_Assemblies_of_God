@@ -1,0 +1,56 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill, pager %}
+{% from "admin/_gallery_tabs.html" import gallery_tabs with context %}
+{% block title %}Gallery videos - Admin{% endblock %}
+{% block page_title %}Gallery{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_gallery.css') }}">{% endblock %}
+
+{% block page_intro %}Photos and videos of church life for the website's Gallery page. Every admin account can add and delete them.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.gallery_video_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add video</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    {{ gallery_tabs() }}
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col"><span class="visually-hidden">Preview</span></th><th scope="col">Video</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for v in videos %}
+                {%- set yt = youtube_embed_url(v.youtube_url) if v.source == 'youtube' else '' -%}
+                <tr>
+                    <td class="gallery-video-thumb-cell">
+                        {% if v.poster_filename %}
+                            <span class="thumb-frame media-frame media-frame--16x9"><img class="media-frame__img" src="{{ url_for('static', filename=v.poster_filename) }}" alt="" width="96" height="54" loading="lazy"><span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-film"></i></span></span>
+                        {% elif yt %}
+                            <span class="thumb-frame media-frame media-frame--16x9"><img class="media-frame__img" src="https://i.ytimg.com/vi/{{ yt.rsplit('/', 1)[-1] }}/mqdefault.jpg" alt="" width="96" height="54" loading="lazy" referrerpolicy="no-referrer"><span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-film"></i></span></span>
+                        {% else %}
+                            <span class="thumb-frame media-frame media-frame--16x9 is-empty" aria-hidden="true"><span class="media-frame__fallback"><i class="fa-solid fa-film"></i></span></span>
+                        {% endif %}
+                    </td>
+                    <td><span class="cell-primary">{{ v.title }}</span>{% if v.taken_on %}<span class="cell-sub">{{ v.taken_on.strftime('%d %b %Y') }}</span>{% endif %}</td>
+                    <td class="nowrap">
+                        {% if v.source == 'youtube' %}<i class="fa-brands fa-youtube" aria-hidden="true"></i> YouTube{% else %}<i class="fa-solid fa-file-video" aria-hidden="true"></i> Uploaded file{% endif %}
+                    </td>
+                    <td>{{ status_pill('completed', 'Published') if v.is_published else status_pill('inactive', 'Hidden') }}</td>
+                    <td>
+                        <div class="row-actions">
+                            <a href="{{ url_for('admin.gallery_video_edit', video_id=v.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                            <form action="{{ url_for('admin.gallery_video_delete', video_id=v.id) }}" method="POST" class="confirm-delete" data-confirm-message="Delete &quot;{{ v.title }}&quot;? Uploaded files are removed too. This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(5, 'fa-film', 'No videos yet', 'Add a YouTube link or upload a short clip. Videos appear on the website\'s Gallery page.', url_for('admin.gallery_video_add'), 'Add video') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.gallery_videos', request.args) }}
+</section>
+{% endblock %}

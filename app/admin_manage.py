@@ -11,7 +11,7 @@ doesn't collide with the auth/password code in app/admin.py.
 
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import render_template, redirect, url_for, flash, request, current_app
 from flask_login import current_user
@@ -31,6 +31,7 @@ from app.models import (
     ADMIN_SECTION_GROUPS, ADMIN_SECTION_KEYS, ADMIN_SECTION_LABELS, DEFAULT_NEW_ADMIN_SECTIONS
 )
 from app.utils import sanitize_text, is_valid_image_file, is_valid_photo_file, get_testimonies
+from app.media import optimise_new_image
 from app.testimony_submit import (
     photo_field, save_testimony_photo, remove_testimony_photo, TESTIMONY_MAX_CHARS
 )
@@ -132,7 +133,7 @@ def account_add():
     if form.validate_on_submit():
         selected = _posted_sections()
         email = form.email.data.lower().strip()
-        username = sanitize_text(form.username.data)
+        username = sanitize_text(form.username.data, single_line=True)
         if Admin.query.filter((Admin.username == username) | (Admin.email == email)).first():
             flash('Another account already uses that username or email.', 'danger')
             return render_template('admin/account_add.html', form=form, selected=selected)
@@ -301,10 +302,10 @@ def testimony_add():
     form = TestimonyForm()
     if form.validate_on_submit():
         testimony = Testimony(
-            name=sanitize_text(form.name.data),
+            name=sanitize_text(form.name.data, single_line=True),
             testimony=sanitize_text(form.testimony.data),
             status='approved',
-            reviewed_at=datetime.utcnow(),
+            reviewed_at=datetime.now(timezone.utc).replace(tzinfo=None),
             reviewed_by_admin_id=current_user.id,
         )
         if _apply_testimony_photo(testimony, form):
@@ -322,7 +323,7 @@ def testimony_edit(testimony_id):
     testimony = Testimony.query.get_or_404(testimony_id)
     form = TestimonyForm(obj=testimony)
     if form.validate_on_submit():
-        testimony.name = sanitize_text(form.name.data)
+        testimony.name = sanitize_text(form.name.data, single_line=True)
         testimony.testimony = sanitize_text(form.testimony.data)
         if _apply_testimony_photo(testimony, form):
             db.session.commit()
@@ -336,7 +337,7 @@ def testimony_edit(testimony_id):
 def _set_testimony_status(testimony_id, new_status, message):
     testimony = Testimony.query.get_or_404(testimony_id)
     testimony.status = new_status
-    testimony.reviewed_at = datetime.utcnow()
+    testimony.reviewed_at = datetime.now(timezone.utc).replace(tzinfo=None)
     testimony.reviewed_by_admin_id = current_user.id
     db.session.commit()
     _clear_testimony_cache()
@@ -378,7 +379,8 @@ def _save_event_image(file_storage):
     dest_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'events')
     os.makedirs(dest_dir, exist_ok=True)
     file_storage.save(os.path.join(dest_dir, stored_name))
-    return f"uploads/events/{stored_name}"
+    return optimise_new_image(os.path.join(dest_dir, stored_name),
+                              f"uploads/events/{stored_name}")
 
 
 def _remove_event_image(relative_path):
@@ -393,18 +395,19 @@ def _remove_event_image(relative_path):
 
 
 def _apply_event_form(event, form):
-    event.title = sanitize_text(form.title.data)
+    event.title = sanitize_text(form.title.data, single_line=True)
     event.description = sanitize_text(form.description.data) or None
     event.start_at = form.start_at.data
+    event.event_date = form.start_at.data  # legacy NOT NULL column, kept in sync
     event.end_at = form.end_at.data or None
-    event.location = sanitize_text(form.location.data) or None
+    event.location = sanitize_text(form.location.data, single_line=True) or None
     event.is_published = bool(form.is_published.data)
 
 
 @admin_bp.route('/events')
 @permission_required('events')
 def events_list():
-    from datetime import datetime
+    from datetime import datetime, timezone
     now = datetime.now()
     upcoming_page = _paginate(Event.query.filter(Event.start_at >= now).order_by(Event.start_at.asc()), param='upcoming_page')
     past_page = _paginate(Event.query.filter(Event.start_at < now).order_by(Event.start_at.desc()), param='page')
@@ -443,9 +446,10 @@ def event_edit(event_id):
                 return render_template('admin/event_form.html', form=form, event=event)
             _remove_event_image(event.image_filename)
             event.image_filename = _save_event_image(form.image.data)
-        elif form.remove_image.data and event.image_filename:
+        elif form.remove_image.data and (event.image_filename or event.image_url):
             _remove_event_image(event.image_filename)
             event.image_filename = None
+            event.image_url = None  # legacy external image, if any
         _apply_event_form(event, form)
         db.session.commit()
         flash('Event updated.', 'success')

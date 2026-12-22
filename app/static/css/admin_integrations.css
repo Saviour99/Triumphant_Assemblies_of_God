@@ -1,0 +1,25 @@
+/* Admin > Integrations: grouped sections (Payments / Email / Registration). */
+.integ-group + .integ-group { border-top: 6px solid var(--surface-sunk); }
+.integ-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 18px 24px 12px;
+}
+.integ-group-head .panel-title { margin: 0 auto 0 0; }
+.integ-mode {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+.integ-mode-test { background: var(--warn-wash); color: var(--warn); }
+.integ-mode-live { background: var(--ok-wash); color: var(--ok); }
+.integ-alert { margin: 16px 24px 0; }
+.integ-status { margin-bottom: 8px; }
+.integ-webhook { margin-bottom: 12px; word-break: break-all; }
+.integ-test-note { display: inline-block; margin-left: 8px; font-size: 0.8125rem; }

@@ -21,24 +21,28 @@
     {% if false %}{% block page_banner_image %}{% endblock %}{% endif %}
     <title>{% block title %}Triumphant Assemblies of God (TAG){% endblock %}</title>
 
-    <script type="application/ld+json">
-    {
+    {#- Built as a dict and serialised with |tojson so admin-edited values
+        (site settings) can't break out of the JSON or the <script>. -#}
+    {%- set _ld = {
         "@context": "https://schema.org",
         "@type": "Church",
-        "name": "{{ church_info.name }}",
-        "url": "{{ site_url }}/",
-        "logo": "{{ site_url }}{{ url_for('static', filename='img/logo3.jpg') }}",
-        "image": "{{ site_url }}{{ url_for('static', filename='img/logo3.jpg') }}",
-        "telephone": "{{ church_info.phone }}",
-        "email": "{{ church_info.email }}",
+        "name": church_info.name,
+        "url": site_url ~ "/",
+        "logo": site_url ~ url_for('static', filename='img/logo3.jpg'),
+        "image": site_url ~ url_for('static', filename='img/logo3.jpg'),
         "address": {
             "@type": "PostalAddress",
-            "streetAddress": "{{ church_info.address }}",
+            "streetAddress": church_info.address,
             "addressLocality": "Accra",
             "addressCountry": "GH"
         }
-    }
-    </script>
+    } -%}
+    {%- if church_info.phone_tel %}{% set _ = _ld.update({"telephone": church_info.phone_tel}) %}{% endif -%}
+    {%- if church_info.email %}{% set _ = _ld.update({"email": church_info.email}) %}{% endif -%}
+    {%- if church_info.opening_hours %}{% set _ = _ld.update({"openingHours": church_info.opening_hours}) %}{% endif -%}
+    {%- if church_info.socials %}{% set _ = _ld.update({"sameAs": church_info.socials | map(attribute='url') | list}) %}{% endif -%}
+    {%- if church_info.founded_year %}{% set _ = _ld.update({"foundingDate": church_info.founded_year}) %}{% endif %}
+    <script type="application/ld+json">{{ _ld | tojson }}</script>
 
     <!-- Preloader gate: tiny synchronous script so it can add html.js / html.tag-preload
          before first paint (preloader is hidden without JS and after the first page view). -->
@@ -107,6 +111,9 @@
                         <a class="nav-link" href="{{ url_for('main.events') }}">Events</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.gallery') }}">Gallery</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('main.blog') }}">Blog</a>
                     </li>
                     <li class="nav-item">
@@ -114,7 +121,7 @@
                     </li>
                     {% if current_user.is_authenticated and current_user.__class__.__name__ == 'Member' %}
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('auth.profile') }}">My Profile</a>
+                        <a class="nav-link" href="{{ url_for('auth.profile') }}">Membership</a>
                     </li>
                     <li class="nav-item">
                         <form method="post" action="{{ url_for('auth.logout') }}" class="nav-logout-form">
@@ -123,9 +130,7 @@
                         </form>
                     </li>
                     {% else %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('auth.register') }}">Members</a>
-                    </li>
+                    {# Membership is reached through Login: a signed-in member lands on auth.profile. #}
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('auth.login') }}">Login</a>
                     </li>
@@ -147,9 +152,11 @@
     </button>
 
     <!-- WhatsApp Floating Button -->
-    <a href="https://wa.me/233501116130" class="whatsapp-btn" target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">
+    {% if church_info.whatsapp_url %}
+    <a href="{{ church_info.whatsapp_url }}" class="whatsapp-btn" target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">
         <i class="fab fa-whatsapp" aria-hidden="true"></i>
     </a>
+    {% endif %}
 
     <!-- Cookie Consent Banner -->
     <div id="cookieConsent" class="cookie-consent" role="dialog" aria-live="polite" aria-label="Cookie consent">
@@ -173,10 +180,10 @@
             <div class="container footer-band-inner">
                 <div>
                     <h2 class="footer-band-title">Worship with us this Sunday</h2>
-                    <p class="footer-band-text">Joint Service, 7:00 to 10:30 AM. {{ church_info.address }}.</p>
+                    <p class="footer-band-text">{% if church_info.sunday_service %}{{ church_info.sunday_service.name }}, {{ church_info.sunday_service.time_display }}. {% endif %}{{ church_info.address }}.</p>
                 </div>
                 <div class="footer-band-actions">
-                    <a href="{{ url_for('main.contact') }}#map-section" class="btn-primary-gold">Get directions</a>
+                    <a href="{{ maps_directions_url(church_info.maps_query) }}" class="btn-primary-gold" target="_blank" rel="noopener noreferrer">Get directions<span class="visually-hidden"> (opens Google Maps in a new tab)</span></a>
                     <a href="{{ url_for('main.giving') }}" class="btn-outline-white">Give online</a>
                 </div>
             </div>
@@ -196,16 +203,16 @@
                                 <small>Assemblies of God</small>
                             </span>
                         </a>
-                        <p class="footer-about">
-                            A Place of Triumph, Love &amp; Purpose. Serving the people of Accra, Ghana, and the nations since 1998 through the power of the Holy Spirit.
-                        </p>
+                        {% if church_info.footer_about %}
+                        <p class="footer-about">{{ church_info.footer_about }}</p>
+                        {% endif %}
+                        {% if church_info.socials %}
                         <ul class="footer-social" aria-label="TAG on social media">
-                            <li><a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><i class="fab fa-facebook-f" aria-hidden="true"></i></a></li>
-                            <li><a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" aria-label="YouTube"><i class="fab fa-youtube" aria-hidden="true"></i></a></li>
-                            <li><a href="https://www.instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><i class="fab fa-instagram" aria-hidden="true"></i></a></li>
-                            <li><a href="https://www.twitter.com" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></a></li>
-                            <li><a href="https://www.tiktok.com" target="_blank" rel="noopener noreferrer" aria-label="TikTok"><i class="fab fa-tiktok" aria-hidden="true"></i></a></li>
+                            {% for s in church_info.socials %}
+                            <li><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ s.label }}"><i class="{{ s.icon }}" aria-hidden="true"></i></a></li>
+                            {% endfor %}
                         </ul>
+                        {% endif %}
                     </div>
 
                     <!-- Visit & contact -->
@@ -213,9 +220,10 @@
                         <h2 class="footer-heading">Visit &amp; contact</h2>
                         <address class="footer-contact">
                             <p><span class="footer-label">Address</span>{{ church_info.address }}<br>
-                                <a href="{{ url_for('main.contact') }}#map-section">Map &amp; directions</a></p>
-                            <p><span class="footer-label">Phone &amp; WhatsApp</span><a href="tel:{{ church_info.phone|replace(' ', '') }}">{{ church_info.phone }}</a></p>
-                            <p><span class="footer-label">Email</span><a href="mailto:{{ church_info.email }}">{{ church_info.email }}</a></p>
+                                <a href="{{ maps_search_url(church_info.maps_query) }}" target="_blank" rel="noopener noreferrer">Map &amp; directions<span class="visually-hidden"> (opens Google Maps in a new tab)</span></a></p>
+                            {% if church_info.phone %}<p><span class="footer-label">{% if church_info.whatsapp and church_info.whatsapp == church_info.phone %}Phone &amp; WhatsApp{% else %}Phone{% endif %}</span>{% if church_info.phone_tel %}<a href="tel:{{ church_info.phone_tel }}">{{ church_info.phone }}</a>{% else %}{{ church_info.phone }}{% endif %}{% if church_info.phone_alt %}<br>{% if church_info.phone_alt_tel %}<a href="tel:{{ church_info.phone_alt_tel }}">{{ church_info.phone_alt }}</a>{% else %}{{ church_info.phone_alt }}{% endif %}{% endif %}</p>{% endif %}
+                            {% if church_info.whatsapp and church_info.whatsapp != church_info.phone %}<p><span class="footer-label">WhatsApp</span><a href="{{ church_info.whatsapp_url }}" target="_blank" rel="noopener noreferrer">{{ church_info.whatsapp }}</a></p>{% endif %}
+                            {% if church_info.email %}<p><span class="footer-label">Email</span><a href="mailto:{{ church_info.email }}">{{ church_info.email }}</a></p>{% endif %}
                         </address>
                     </div>
 
@@ -223,11 +231,9 @@
                     <div class="footer-col">
                         <h2 class="footer-heading">Service times</h2>
                         <dl class="footer-times">
-                            <div><dt>Sunday</dt><dd>Joint Service, 7:00 – 10:30 AM</dd></div>
-                            <div><dt>Monday</dt><dd>Women Fellowship, 7:00 PM</dd></div>
-                            <div><dt>Tuesday</dt><dd>Bible Studies, 7:00 PM</dd></div>
-                            <div><dt>Wednesday</dt><dd>Prayer Service, 7:00 PM</dd></div>
-                            <div><dt>Thursday</dt><dd>Youth Meeting, 7:00 PM</dd></div>
+                            {% for s in church_info.services %}
+                            <div><dt>{{ s.day }}</dt><dd>{{ s.name }}, {{ s.time_display }}</dd></div>
+                            {% endfor %}
                         </dl>
                     </div>
 

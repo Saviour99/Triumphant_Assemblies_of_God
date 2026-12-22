@@ -1,0 +1,16 @@
+{#- Tabs shared by the Messages section pages (messages_list.html,
+    phone_numbers_list.html). Import WITH context, then
+    {% call messages_tabs() %}optional extra tools{% endcall %}. -#}
+{% macro messages_tabs() -%}
+{%- set ep = request.endpoint -%}
+<div class="filter-bar" role="navigation" aria-label="Messages views">
+    <div class="filter-group">
+        <span class="filter-group-label">View</span>
+        <div class="segmented">
+            <a href="{{ url_for('admin.messages_list') }}" class="{% if ep == 'admin.messages_list' %}active{% endif %}" {% if ep == 'admin.messages_list' %}aria-current="page"{% endif %}><i class="fa-solid fa-envelope" aria-hidden="true"></i> Messages</a>
+            <a href="{{ url_for('admin.phone_numbers_list') }}" class="{% if ep == 'admin.phone_numbers_list' %}active{% endif %}" {% if ep == 'admin.phone_numbers_list' %}aria-current="page"{% endif %}><i class="fa-solid fa-phone" aria-hidden="true"></i> Phone numbers</a>
+        </div>
+    </div>
+    {%- if caller is defined %}{{ caller() }}{% endif %}
+</div>
+{%- endmacro %}

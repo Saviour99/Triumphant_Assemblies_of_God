@@ -158,7 +158,7 @@ class DevotionForm(FlaskForm):
     reflection = TextAreaField('Reflection', validators=[DataRequired()])
     prayer_points = TextAreaField(
         'Prayer Points', validators=[Optional()],
-        description='One prayer point per line — each line becomes a bullet.'
+        description='One prayer point per line. Each line becomes a bullet.'
     )
     declaration = TextAreaField('Declaration', validators=[DataRequired()])
 

@@ -1,12 +1,16 @@
 {% extends "admin/base.html" %}
 {% from "admin/_macros.html" import empty_row, pager %}
+{% from "admin/_messages_tabs.html" import messages_tabs with context %}
+{% from "admin/_phone_links.html" import phone_links %}
 {% block title %}Contact Messages - Admin{% endblock %}
 {% block page_title %}Messages{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_phone_numbers.css') }}">{% endblock %}
 
 {% block page_intro %}Sent through the contact form on the website, newest first.{% endblock %}
 
 {% block content %}
 <section class="panel panel-table">
+    {{ messages_tabs() }}
     <div class="table-wrap">
         <table class="table-admin">
             <thead><tr><th scope="col">Received</th><th scope="col">From</th><th scope="col">Phone</th><th scope="col">Subject</th><th scope="col">Message</th></tr></thead>
@@ -19,8 +23,7 @@
                         <a href="mailto:{{ m.email }}" class="cell-sub">{{ m.email }}</a>
                     </td>
                     <td class="nowrap tabular" style="vertical-align:top;">
-                        {%- set phone = (m.phone or '') | trim -%}
-                        {% if phone %}<a href="tel:{{ phone | replace(' ', '') }}">{{ phone }}</a>{% else %}<span class="cell-muted">—</span>{% endif %}
+                        {{ phone_links(m.phone) }}
                     </td>
                     <td style="vertical-align:top; min-width:160px;">{{ m.subject }}</td>
                     <td class="cell-message" style="vertical-align:top;">{{ m.message }}</td>

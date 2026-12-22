@@ -14,15 +14,20 @@
     <div class="col-lg-4">
         <section class="panel">
             <div class="profile-card">
-                <span class="admin-avatar admin-avatar-placeholder" style="width:56px;height:56px;font-size:1.25rem;" aria-hidden="true">{{ member.full_name[:1] }}</span>
+                {% if member.avatar_filename %}
+                <span class="admin-avatar admin-avatar-xl media-frame media-frame--circle"><img class="media-frame__img" src="{{ url_for('static', filename=member.avatar_filename) }}" alt="Profile photo of {{ member.full_name }}" width="56" height="56"><span class="media-frame__fallback" aria-hidden="true">{{ member.full_name[:1] }}</span></span>
+                {% else %}
+                <span class="admin-avatar admin-avatar-xl admin-avatar-placeholder" aria-hidden="true">{{ member.full_name[:1] }}</span>
+                {% endif %}
                 <div>
                     <h2 class="profile-card-name">{{ member.full_name | title }}</h2>
                     {% if member.is_active_member %}{{ status_pill('active', 'Active') }}{% else %}{{ status_pill('inactive', 'Deactivated') }}{% endif %}
                 </div>
             </div>
             <dl class="detail-list">
+                <div><dt>Member ID</dt><dd>{% if member.member_code %}<span class="member-code">{{ member.member_code }}</span>{% else %}–{% endif %}</dd></div>
                 <div><dt>Email</dt><dd><a href="mailto:{{ member.email }}">{{ member.email }}</a></dd></div>
-                <div><dt>Phone</dt><dd>{{ member.phone or '—' }}</dd></div>
+                <div><dt>Phone</dt><dd>{{ member.phone or '–' }}</dd></div>
                 <div><dt>Joined</dt><dd>{{ member.created_at.strftime('%d %b %Y') }}</dd></div>
                 <div><dt>Total given</dt><dd class="tabular"><strong>₵{{ '{:,.2f}'.format(completed | sum(attribute='amount')) }}</strong></dd></div>
             </dl>

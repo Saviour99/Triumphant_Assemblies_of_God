@@ -125,11 +125,13 @@ def create_app(config_name='development'):
             'form-action': ["'self'", "checkout.paystack.com"],
             'frame-ancestors': "'self'",
             'media-src': "'self'",
-            'script-src': ["'self'", "'unsafe-inline'", "cdn.jsdelivr.net", "cdnjs.cloudflare.com", "www.youtube.com", "s.ytimg.com", "js.paystack.co"],
+            'script-src': ["'self'", "cdn.jsdelivr.net", "cdnjs.cloudflare.com", "www.youtube.com", "s.ytimg.com", "js.paystack.co"],
             'style-src': ["'self'", "'unsafe-inline'", "fonts.googleapis.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com"],
             'font-src': ["'self'", "fonts.gstatic.com", "cdnjs.cloudflare.com"],
             'img-src': ["'self'", "data:", "https:", "source.unsplash.com"],
-            'frame-src': ["'self'", "www.youtube.com", "www.google.com", "maps.google.com", "checkout.paystack.com"],
+            # www.google.com = the keyless Maps embed (site_settings.maps_embed_url;
+            # /maps?...&output=embed redirects within www.google.com/maps/embed).
+            'frame-src': ["'self'", "www.youtube.com", "www.google.com", "checkout.paystack.com"],
             'connect-src': ["'self'", "api.paystack.co", "checkout.paystack.com"],
         }
     )
@@ -142,6 +144,10 @@ def create_app(config_name='development'):
     app.register_blueprint(api_bp, url_prefix='/api')
     app.register_blueprint(admin_bp)
     app.register_blueprint(auth_bp)
+
+    # `flask media compress [--dry-run] ...` — see app/media.py
+    from app.media import media_cli
+    app.cli.add_command(media_cli)
 
     # Uploaded audio lives under this folder; created idempotently (never
     # removed/recreated destructively) since it isn't checked into git.
@@ -202,6 +208,15 @@ def create_app(config_name='development'):
     @app.errorhandler(413)
     def file_too_large_error(error):
         """Handle uploads exceeding MAX_CONTENT_LENGTH"""
+        from flask import request, flash, redirect
+        if request.path.startswith('/admin/gallery/'):
+            # Admin gallery forms: back to the page with a readable message
+            # instead of a bare JSON error (the body was never parsed).
+            limit_mb = (app.config.get('MAX_CONTENT_LENGTH') or 0) // (1024 * 1024)
+            flash(f'That upload was too large: one upload can carry about {limit_mb} MB in total. '
+                  'Upload fewer photos at a time, or use a YouTube link for long videos.', 'danger')
+            target = '/admin/gallery/videos' if '/videos' in request.path else '/admin/gallery/photos'
+            return redirect(target)
         return {'error': 'File is too large'}, 413
 
     @app.errorhandler(429)
@@ -238,6 +253,7 @@ def create_app(config_name='development'):
 
         from app.security import site_base_url
         from app.site_settings import get_church_info
+        from app.integrations import get_integration
 
         # Admin-editable site info (developer/pastor, /admin/site-settings),
         # cached and invalidated on save; falls back to the shipped defaults
@@ -249,11 +265,19 @@ def create_app(config_name='development'):
             'site_settings': church_info,
             'live_stream': live_stream,
             'blog_category_counts': blog_category_counts,
-            'paystack_public_key': app.config.get('PAYSTACK_PUBLIC_KEY', ''),
+            # Read at call time (dashboard > .env); see app/paystack_client.py.
+            'paystack_public_key': get_integration('PAYSTACK_PUBLIC_KEY', ''),
             # Absolute public base URL (no trailing slash) from SITE_URL —
             # use instead of request.url_root (Host-header controlled).
             'site_url': site_base_url(),
         }
+
+    # Google Maps links built from Site settings' maps_query (one builder for
+    # the contact map, "Get directions" buttons and footer links).
+    from app.site_settings import maps_embed_url, maps_directions_url, maps_search_url
+    app.add_template_global(maps_embed_url)
+    app.add_template_global(maps_directions_url)
+    app.add_template_global(maps_search_url)
 
     @app.template_global()
     def youtube_embed_url(url):
@@ -283,6 +307,21 @@ def create_app(config_name='development'):
         if not re.fullmatch(r'[A-Za-z0-9_-]{11}', video_id or ''):
             return ''
         return f'https://www.youtube.com/embed/{video_id}'
+
+    @app.url_defaults
+    def _static_cache_bust(endpoint, values):
+        """Append ?v=<mtime> to url_for('static', ...) URLs. Static files are
+        cached for 30 days (SEND_FILE_MAX_AGE_DEFAULT), so without this a
+        browser keeps running an old main.js after a deploy - e.g. the
+        pre-fix contact form that never sent the phone number."""
+        # JS/CSS only (the code that goes stale); image URLs, e.g. the
+        # absolute logo URL in emails, stay unchanged.
+        if (endpoint == 'static' and 'v' not in values
+                and str(values.get('filename', '')).endswith(('.js', '.css'))):
+            try:
+                values['v'] = int(os.stat(os.path.join(app.static_folder, values['filename'])).st_mtime)
+            except (OSError, TypeError, ValueError):
+                pass
 
     # Health check endpoint
     @app.route('/health')

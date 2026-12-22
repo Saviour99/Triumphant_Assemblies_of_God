@@ -5,6 +5,8 @@
 {% block page_banner_image %}img/pages/sermons.jpg{% endblock %}
 {% block meta_description %}Watch video sermons and listen to audio messages from Triumphant Assemblies of God's Sunday services and teaching ministry in Accra, Ghana.{% endblock %}
 
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/sermons_audio.css') }}">{% endblock %}
+
 {% block content %}
 
 <!-- Page Header -->
@@ -39,7 +41,7 @@
                     <div class="sermon-info">
                         <h5 class="sermon-title">{{ sermon.title | upper }}</h5>
                         <p class="sermon-speaker">{{ sermon.preacher | title }}</p>
-                        <p class="sermon-date"><i class="fas fa-calendar"></i> {{ sermon.sermon_date.strftime('%B %d, %Y') }}</p>
+                        <p class="sermon-date"><i class="fas fa-calendar-days" aria-hidden="true"></i> {{ sermon.sermon_date.strftime('%B %d, %Y') }}</p>
                         {% if sermon.message %}<p class="sermon-description">{{ sermon.message | capitalize }}</p>{% endif %}
                     </div>
                 </div>
@@ -57,36 +59,58 @@
 </section>
 
 <!-- Audio Sermons Archive -->
-<section class="audio-archive bg-light">
+{#- Two cards per row from 768px up, one on phones. sermons_audio.js pages the
+    cards 6 at a time (3 rows of 2) once there are more than 6; without JS
+    every card stays visible and the pager stays hidden. Cards deliberately
+    avoid .col-lg-6.mb-4 and .pagination, which main.js's video search uses. -#}
+<section class="audio-archive bg-light" id="audio-archive" aria-labelledby="audioArchiveHeading">
     <div class="container">
         <div class="section-head">
-            <h2 class="display-heading">Audio archive</h2>
+            <h2 class="display-heading" id="audioArchiveHeading">Audio archive</h2>
             <p>Listen on your phone or computer, wherever you are.</p>
         </div>
 
-        <div class="row">
-            <div class="col-lg-8 mx-auto">
-                <div class="audio-list">
-                    {% for sermon in audio_sermons %}
-                    <div class="audio-item">
-                        <div class="audio-player">
-                            <audio controls>
-                                <source src="{{ url_for('static', filename=sermon.audio_path) }}" type="audio/mpeg">
-                                Your browser does not support the audio element.
-                            </audio>
-                        </div>
-                        <div class="audio-info">
-                            <h6>{{ sermon.title | capitalize }}</h6>
-                            <p class="text-muted">{{ sermon.preacher | title}} <span style="color: var(--gold);">•</span> {{ sermon.sermon_date.strftime('%B %d, %Y') }}</p>
-                            {% if sermon.message %}<p class="text-muted small mb-0">{{ sermon.message | capitalize}}</p>{% endif %}
-                        </div>
+        {% if audio_sermons %}
+        <ul class="audio-grid" data-audio-grid data-per-page="6">
+            {% for sermon in audio_sermons %}
+            {#- Show titles/names as stored; only title-case text saved all lowercase. -#}
+            {% set a_title = sermon.title if sermon.title != sermon.title | lower else sermon.title | title %}
+            {% set a_preacher = sermon.preacher if sermon.preacher != sermon.preacher | lower else sermon.preacher | title %}
+            <li class="audio-card" data-audio-card>
+                <div class="audio-card-top">
+                    <span class="audio-card-icon" aria-hidden="true"><i class="fa-solid fa-headphones"></i></span>
+                    <div class="audio-card-heading">
+                        <h3 class="audio-card-title" id="audioTitle{{ sermon.id }}">{{ a_title }}</h3>
+                        <p class="audio-card-preacher">{{ a_preacher }}</p>
                     </div>
-                    {% else %}
-                    <p class="text-center text-muted py-4">No audio sermons have been uploaded yet.</p>
-                    {% endfor %}
                 </div>
-            </div>
-        </div>
+                <p class="audio-card-meta">
+                    <span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> <time datetime="{{ sermon.sermon_date.isoformat() }}">{{ sermon.sermon_date.strftime('%B %d, %Y') }}</time></span>
+                    <span class="audio-card-duration" data-audio-duration hidden><i class="fa-regular fa-clock" aria-hidden="true"></i> <span class="visually-hidden">Length </span><span data-audio-duration-value></span></span>
+                </p>
+                {% if sermon.message %}<p class="audio-card-message">{{ sermon.message[:1] | upper }}{{ sermon.message[1:] }}</p>{% endif %}
+                <div class="audio-card-player">
+                    <audio controls preload="metadata" aria-labelledby="audioTitle{{ sermon.id }}">
+                        <source src="{{ url_for('static', filename=sermon.audio_path) }}" type="audio/mpeg">
+                        Your browser does not support the audio element.
+                    </audio>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <nav class="audio-pager" data-audio-pager aria-label="Audio archive pages" hidden>
+            <button type="button" class="audio-pager-btn" data-audio-prev aria-label="Previous page of audio sermons">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Previous
+            </button>
+            <p class="audio-pager-status" data-audio-status aria-live="polite" aria-atomic="true">Page 1 of 1</p>
+            <button type="button" class="audio-pager-btn" data-audio-next aria-label="Next page of audio sermons">
+                Next <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+            </button>
+        </nav>
+        {% else %}
+        <p class="text-center text-muted py-4">No audio sermons have been uploaded yet.</p>
+        {% endif %}
     </div>
 </section>
 
@@ -106,3 +130,5 @@
 </section>
 
 {% endblock %}
+
+{% block extra_js %}<script src="{{ url_for('static', filename='js/sermons_audio.js') }}" defer></script>{% endblock %}

@@ -12,6 +12,17 @@ PASSWORD = os.getenv('MYSQL_PASSWORD', '')
 DB = os.getenv('MYSQL_DB', 'Triumphant')
 
 
+def _member_codes():
+    """Load app/member_codes.py by path (it has no Flask imports), so this
+    script stays standalone and the code generator has one definition."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app', 'member_codes.py')
+    spec = importlib.util.spec_from_file_location('tag_member_codes', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def add_column_if_missing(cursor, table, column, ddl):
     """Idempotent ALTER TABLE ADD COLUMN, compatible with older MySQL/MariaDB
     that don't support 'ADD COLUMN IF NOT EXISTS'. Additive only."""
@@ -211,6 +222,13 @@ def init_database():
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
         add_column_if_missing(cursor, 'members', 'avatar_filename', 'avatar_filename VARCHAR(255) NULL')
+        # Member ID (app/member_codes.py). UNIQUE (MySQL allows many NULLs,
+        # so the ALTER works on existing rows), then every member without
+        # one is backfilled: one guarded UPDATE per row, idempotent.
+        add_column_if_missing(cursor, 'members', 'member_code', 'member_code VARCHAR(12) NULL UNIQUE')
+        filled = _member_codes().backfill_member_codes(conn, placeholder='%s')
+        if filled:
+            print(f"✓ Member IDs assigned to {filled} existing member(s)")
 
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS video_sermons (
@@ -405,24 +423,91 @@ def init_database():
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
 
-        # Church events for the public /events page (admin CRUD under the
-        # 'events' permission). image_filename is relative to static/.
+        # Church executives for the About page (picture, full name, role
+        # only), managed under the 'executives' permission
+        # (app/admin_executives.py). Starts empty: the owner adds the real
+        # people from the dashboard; nothing is seeded here.
         cursor.execute("""
-            CREATE TABLE IF NOT EXISTS events (
+            CREATE TABLE IF NOT EXISTS church_executives (
                 id INT AUTO_INCREMENT PRIMARY KEY,
-                title VARCHAR(255) NOT NULL,
-                description TEXT,
-                start_at DATETIME NOT NULL,
-                end_at DATETIME NULL,
-                location VARCHAR(255),
-                image_filename VARCHAR(500),
+                full_name VARCHAR(255) NOT NULL,
+                role_title VARCHAR(255) NOT NULL,
+                photo_filename VARCHAR(500) NULL,
+                display_order INT NOT NULL DEFAULT 0,
                 is_published BOOLEAN NOT NULL DEFAULT TRUE,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                INDEX idx_event_start (start_at),
-                INDEX idx_event_published (is_published)
+                created_at DATETIME NULL,
+                updated_at DATETIME NULL,
+                INDEX idx_church_executives_public (is_published, display_order)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
+
+        # Public /gallery (photos + videos), managed under the 'gallery'
+        # section that every admin account always has (app/admin_gallery.py).
+        # Paths are relative to app/static/ (uploads/gallery/...). Starts
+        # empty: nothing is seeded.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS gallery_photos (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                image_filename VARCHAR(500) NOT NULL,
+                caption VARCHAR(255) NULL,
+                album VARCHAR(100) NULL,
+                taken_on DATE NULL,
+                is_published BOOLEAN NOT NULL DEFAULT TRUE,
+                uploaded_by_admin_id INT NULL,
+                created_at DATETIME NULL,
+                INDEX idx_gallery_photos_public (is_published, created_at),
+                INDEX idx_gallery_photos_album (album),
+                CONSTRAINT fk_gallery_photos_admin FOREIGN KEY (uploaded_by_admin_id) REFERENCES admins(id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS gallery_videos (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                title VARCHAR(255) NOT NULL,
+                description TEXT NULL,
+                source VARCHAR(10) NOT NULL DEFAULT 'youtube',
+                youtube_url VARCHAR(500) NULL,
+                video_filename VARCHAR(500) NULL,
+                poster_filename VARCHAR(500) NULL,
+                taken_on DATE NULL,
+                is_published BOOLEAN NOT NULL DEFAULT TRUE,
+                uploaded_by_admin_id INT NULL,
+                created_at DATETIME NULL,
+                INDEX idx_gallery_videos_public (is_published, created_at),
+                CONSTRAINT fk_gallery_videos_admin FOREIGN KEY (uploaded_by_admin_id) REFERENCES admins(id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+
+        # Church events for the public /events page (admin CRUD under the
+        # 'events' permission). The 'events' table is created further up with
+        # the original columns (event_date, image_url); extend it additively.
+        # Legacy columns stay: event_date is NOT NULL, so the app writes
+        # start_at into it too (app/admin_manage.py::_apply_event_form), and
+        # image_url stays as a fallback image (Event.image_src).
+        add_column_if_missing(cursor, 'events', 'start_at', 'start_at DATETIME NULL')
+        add_column_if_missing(cursor, 'events', 'end_at', 'end_at DATETIME NULL')
+        add_column_if_missing(cursor, 'events', 'image_filename', 'image_filename VARCHAR(500) NULL')
+        add_column_if_missing(cursor, 'events', 'is_published',
+                               'is_published BOOLEAN NOT NULL DEFAULT TRUE')
+        add_column_if_missing(cursor, 'events', 'updated_at', 'updated_at DATETIME NULL')
+        # Backfill (idempotent: only touches rows not yet filled).
+        cursor.execute(
+            "UPDATE events SET start_at = event_date "
+            "WHERE start_at IS NULL AND event_date IS NOT NULL"
+        )
+        # Local static paths in image_url ('/static/x.jpg' or 'uploads/x.jpg')
+        # move into image_filename (relative to static/); external http(s)
+        # URLs stay in image_url and are rendered via Event.image_src.
+        cursor.execute(
+            "UPDATE events SET image_filename = SUBSTRING(image_url, 9) "
+            "WHERE image_filename IS NULL AND image_url LIKE '/static/%'"
+        )
+        cursor.execute(
+            "UPDATE events SET image_filename = image_url "
+            "WHERE image_filename IS NULL AND image_url IS NOT NULL AND image_url <> '' "
+            "AND image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%' "
+            "AND image_url NOT LIKE '/%'"
+        )
 
         # Extend the existing 'giving' table additively for member linkage + Paystack tracking.
         add_column_if_missing(cursor, 'giving', 'paystack_reference',
@@ -465,10 +550,10 @@ def init_database():
                  'worship leadership should flow from a right understanding of God and the gospel, '
                  'not just musical skill.'),
                 ('The Air I Breathe: Worship as a Way of Life', 'Louie Giglio', 'worship',
-                 'Makes the case that worship is not confined to a Sunday song set — it is the '
+                 'Makes the case that worship is not confined to a Sunday song set. It is the '
                  'air a believer breathes in every area of life, from work to rest to relationships.'),
                 ('Desiring God: Meditations of a Christian Hedonist', 'John Piper', 'worship',
-                 'Argues that pursuing joy in God is not opposed to worshiping Him — it is the '
+                 'Argues that pursuing joy in God is not opposed to worshiping Him; it is the '
                  'heart of true worship, reframing holiness as delight rather than duty.'),
                 ('Real Worship: Playgrounds, Rituals, and Renewal', 'Warren W. Wiersbe', 'worship',
                  'A classic, searching look at what genuine worship requires beneath the surface '
@@ -478,16 +563,16 @@ def init_database():
                  'means for how the church engages music and the arts.'),
                 ('Spiritual Leadership', 'J. Oswald Sanders', 'leadership',
                  'A widely-read classic on the character, calling, and cost of leading others '
-                 'in ministry — what sets spiritual leadership apart from leadership in general.'),
+                 'in ministry, and on what sets spiritual leadership apart from leadership in general.'),
                 ('The 21 Irrefutable Laws of Leadership', 'John C. Maxwell', 'leadership',
                  'Foundational, practical leadership principles that apply as much to church '
                  'ministry teams as to the workplace.'),
                 ('Leaders Eat Last', 'Simon Sinek', 'leadership',
                  'Examines how leaders build genuine trust and loyalty by putting the needs of '
-                 'their people first — a servant-leadership case study outside the pulpit.'),
+                 'their people first: a servant-leadership case study outside the pulpit.'),
                 ('The Serving Leader', 'Ken Jennings & John Stahl-Wert', 'leadership',
                  'A short parable-style book making the case that the most effective leaders '
-                 'lead by serving — directly relevant to leading in church, career, or family.'),
+                 'lead by serving. It applies directly to leading in church, career, or family.'),
                 ('Developing the Leader Within You', 'John C. Maxwell', 'leadership',
                  'A practical starting point for anyone discovering and growing their own '
                  'capacity to lead, whatever field or calling they are in.'),
@@ -529,7 +614,7 @@ def init_database():
                  "home. We are stronger and more in love than ever."),
                 ('Nana Yeboah',
                  "As a young person, I struggled to find direction until I joined the youth "
-                 "ministry at TAG. The mentorship I received here shaped who I am today — I found "
+                 "ministry at TAG. The mentorship I received here shaped who I am today. I found "
                  "my calling and a family that continues to walk with me."),
             ]
             cursor.executemany(

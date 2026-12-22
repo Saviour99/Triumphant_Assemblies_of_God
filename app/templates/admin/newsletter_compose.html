@@ -1,5 +1,6 @@
 {% extends "admin/base.html" %}
 {% from "admin/_macros.html" import field %}
+{% from "admin/_email_preview.html" import email_preview with context %}
 {% block title %}{{ 'Edit newsletter' if campaign else 'Write a newsletter' }} - Admin{% endblock %}
 {% block page_title %}{{ 'Edit newsletter' if campaign else 'Write a newsletter' }}{% endblock %}
 
@@ -42,15 +43,7 @@
         </div>
     </form>
 
-    <section class="panel nl-preview" aria-labelledby="nlPreviewTitle">
-        <div class="panel-head">
-            <h2 class="panel-title" id="nlPreviewTitle">Email preview</h2>
-            <span class="nl-preview-state" id="previewState" aria-live="polite"></span>
-        </div>
-        <div class="nl-preview-frame">
-            <iframe id="previewFrame" title="Email preview" sandbox="" srcdoc="{{ preview_html }}"></iframe>
-        </div>
-    </section>
+    {{ email_preview(preview_html, form.subject.data, form.preview_text.data, preview_snippet, live=True) }}
 </div>
 {% endblock %}
 

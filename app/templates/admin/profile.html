@@ -9,7 +9,7 @@
 
     <div class="profile-card" style="border-bottom:1px solid var(--line);">
         {% if current_user.avatar_filename %}
-            <img src="{{ url_for('static', filename=current_user.avatar_filename) }}" class="admin-avatar admin-avatar-lg" alt="Your profile photo">
+            <span class="admin-avatar admin-avatar-lg media-frame media-frame--circle"><img class="media-frame__img" src="{{ url_for('static', filename=current_user.avatar_filename) }}" alt="Your profile photo" width="88" height="88"><span class="media-frame__fallback" aria-hidden="true">{{ current_user.username[:1] }}</span></span>
         {% else %}
             <span class="admin-avatar admin-avatar-lg admin-avatar-placeholder" aria-hidden="true">{{ current_user.username[:1] }}</span>
         {% endif %}

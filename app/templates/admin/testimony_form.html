@@ -37,7 +37,7 @@
         <div>
             {% if current_photo %}
             <div class="tm-admin-current">
-                <img src="{{ current_photo }}" alt="Current photo of {{ testimony.name }}" width="96" height="120">
+                <span class="preview-frame media-frame media-frame--circle"><img class="media-frame__img" src="{{ current_photo }}" alt="Current photo of {{ testimony.name }}" width="112" height="112"><span class="media-frame__fallback tm-admin-mono" aria-hidden="true">{{ testimony.initials }}</span></span>
                 <div class="field mb-0">
                     <div class="form-check">
                         {{ form.remove_photo(class="form-check-input") }}

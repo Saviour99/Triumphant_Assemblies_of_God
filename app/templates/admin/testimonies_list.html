@@ -36,11 +36,12 @@
                     <td class="tm-admin-person">
                         <div class="tm-admin-who">
                             {% if photo %}
-                                <a href="{{ photo }}" target="_blank" rel="noopener" class="tm-admin-photo" title="Open the full photo">
-                                    <img src="{{ photo }}" alt="Photo of {{ t.name }}" width="56" height="70" loading="lazy">
+                                <a href="{{ photo }}" target="_blank" rel="noopener" class="tm-admin-photo media-frame media-frame--circle" title="Open the full photo">
+                                    <img class="media-frame__img" src="{{ photo }}" alt="Photo of {{ t.name }}" width="56" height="56" loading="lazy">
+                                    <span class="media-frame__fallback tm-admin-mono" aria-hidden="true">{{ t.initials }}</span>
                                 </a>
                             {% else %}
-                                <span class="tm-admin-photo tm-admin-mono" aria-hidden="true">{{ t.initials }}</span>
+                                <span class="tm-admin-photo media-frame media-frame--circle is-empty" aria-hidden="true"><span class="media-frame__fallback tm-admin-mono">{{ t.initials }}</span></span>
                             {% endif %}
                             <div>
                                 <span class="cell-primary">{{ t.name }}</span>

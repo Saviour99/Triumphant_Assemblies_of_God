@@ -1,0 +1,62 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, pager %}
+{% from "admin/_messages_tabs.html" import messages_tabs with context %}
+{% from "admin/_phone_links.html" import phone_links %}
+{% block title %}Phone Numbers - Admin{% endblock %}
+{% block page_title %}Messages{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_phone_numbers.css') }}">{% endblock %}
+
+{% block page_intro %}Every phone number collected through the website, one row per number: contact form{% if include_members %} and member profiles{% endif %}.{% if not include_members %} Member phone numbers need Members access.{% endif %}{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.phone_numbers_csv', q=q or None) }}" class="btn btn-admin-quiet" download><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Download CSV</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    {% call messages_tabs() %}
+    <form class="filter-group pn-search" method="GET" action="{{ url_for('admin.phone_numbers_list') }}" role="search">
+        <label for="pnSearch" class="filter-group-label">Search</label>
+        <input type="search" id="pnSearch" name="q" value="{{ q }}" class="form-control" placeholder="Name or number" maxlength="100" autocomplete="off">
+        <button type="submit" class="btn btn-sm btn-admin-quiet">Search</button>
+        {% if q %}<a href="{{ url_for('admin.phone_numbers_list') }}" class="btn btn-sm btn-admin-quiet">Clear</a>{% endif %}
+    </form>
+    {% endcall %}
+
+    <div class="panel-head">
+        <h2 class="panel-title">
+            {{ pagination.total }} number{{ 's' if pagination.total != 1 }}
+            {% if q %}<span class="panel-sub">matching “{{ q }}”</span>{% endif %}
+        </h2>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr>
+                <th scope="col">Number</th>
+                <th scope="col">Name</th>
+                <th scope="col">Source</th>
+                <th scope="col">Last contacted</th>
+                <th scope="col" class="num">Count</th>
+            </tr></thead>
+            <tbody>
+                {% for n in numbers %}
+                <tr>
+                    <td class="nowrap">{{ phone_links(n.tel or n.number) }}</td>
+                    <td><span class="cell-primary">{{ n.name or '–' }}</span></td>
+                    <td>{% for s in n.sources %}<span class="tag-pill">{{ s }}</span>{% if not loop.last %} {% endif %}{% endfor %}</td>
+                    <td class="nowrap">{{ n.last_contacted.strftime('%d %b %Y') if n.last_contacted else '–' }}</td>
+                    <td class="num">{{ n.count }}</td>
+                </tr>
+                {% else %}
+                {% if q %}
+                {{ empty_row(5, 'fa-phone', 'No matching numbers', 'Try a different name or number.') }}
+                {% else %}
+                {{ empty_row(5, 'fa-phone', 'No phone numbers yet', 'Numbers left on the Contact form' ~ (' or on member profiles' if include_members else '') ~ ' will appear here.') }}
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.phone_numbers_list', request.args) }}
+</section>
+{% endblock %}

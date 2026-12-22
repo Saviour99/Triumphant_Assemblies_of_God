@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "public/_page_header.html" import page_header %}
+
+{% block title %}Gallery - Triumphant Assemblies of God (TAG){% endblock %}
+{% block page_banner_image %}img/content/congregation-worship.jpg{% endblock %}
+{% block meta_description %}Photos and videos from services, programmes and events at Triumphant Assemblies of God in Dansoman, Accra, Ghana.{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}">{% endblock %}
+
+{#- Page links that keep the other section's page and the album filter. -#}
+{% macro gallery_link(photos_page=None, videos_page=None, album_value=None, anchor='') -%}
+{%- set args = {} -%}
+{%- set a = album if album_value is none else album_value -%}
+{%- if a %}{% set _ = args.update({'album': a}) %}{% endif -%}
+{%- set pp = photos.page if photos_page is none else photos_page -%}
+{%- set vp = videos.page if videos_page is none else videos_page -%}
+{%- if pp and pp > 1 %}{% set _ = args.update({'photos_page': pp}) %}{% endif -%}
+{%- if vp and vp > 1 %}{% set _ = args.update({'videos_page': vp}) %}{% endif -%}
+{{ url_for('main.gallery', **args) }}{{ anchor }}
+{%- endmacro %}
+
+{% block content %}
+
+{% call page_header(self.page_banner_image()) %}
+        <h1>Gallery</h1>
+        <p class="lead">Pictures and videos of church life: services, programmes and events</p>
+{% endcall %}
+
+<nav class="gallery-jump" aria-label="Gallery sections">
+    <div class="container">
+        <ul>
+            <li><a href="#photos"><i class="fa-solid fa-image" aria-hidden="true"></i> Photos{% if photos.total %} <span class="gallery-count">{{ photos.total }}</span>{% endif %}</a></li>
+            <li><a href="#videos"><i class="fa-solid fa-film" aria-hidden="true"></i> Videos{% if videos.total %} <span class="gallery-count">{{ videos.total }}</span>{% endif %}</a></li>
+        </ul>
+    </div>
+</nav>
+
+<!-- Photo Gallery -->
+<section class="gallery-section" id="photos" aria-labelledby="photos-title">
+    <div class="container">
+        <div class="section-head">
+            <h2 class="display-heading" id="photos-title">Photo Gallery</h2>
+            <p>Moments from our services, programmes and events. Select a photo to see it larger.</p>
+        </div>
+
+        {% if albums %}
+        <ul class="gallery-chips" aria-label="Filter photos by album">
+            <li><a class="gallery-chip{{ ' is-active' if not album }}" href="{{ gallery_link(photos_page=1, album_value='', anchor='#photos') }}" {% if not album %}aria-current="true"{% endif %}>All photos</a></li>
+            {% for a in albums %}
+            <li><a class="gallery-chip{{ ' is-active' if a == album }}" href="{{ gallery_link(photos_page=1, album_value=a, anchor='#photos') }}" {% if a == album %}aria-current="true"{% endif %}>{{ a }}</a></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if photos.items %}
+        <ul class="gallery-grid" data-lightbox-group>
+            {% for p in photos.items %}
+            {%- set alt = p.caption or ('Photo from ' ~ p.album if p.album else 'Photo from Triumphant Assemblies of God') -%}
+            <li class="gallery-tile">
+                <a class="gallery-photo" href="{{ p.image_src }}" data-lightbox-item data-caption="{{ p.caption or '' }}" data-alt="{{ alt }}"{% if p.taken_on %} data-date="{{ p.taken_on.strftime('%d %B %Y').lstrip('0') }}"{% endif %}>
+                    <span class="media-frame media-frame--4x3">
+                        <img class="media-frame__img" src="{{ p.image_src }}" alt="{{ alt }}" width="600" height="450" loading="lazy" decoding="async">
+                        <span class="media-frame__fallback media-frame__fallback--icon" aria-hidden="true"><i class="fa-solid fa-image"></i></span>
+                    </span>
+                    {% if p.caption or p.album %}
+                    <span class="gallery-photo-caption">
+                        {% if p.caption %}<span class="gallery-photo-title">{{ p.caption }}</span>{% endif %}
+                        {% if p.album %}<span class="gallery-photo-album">{{ p.album }}</span>{% endif %}
+                    </span>
+                    {% endif %}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% if photos.pages > 1 %}
+        <nav class="gallery-pager" aria-label="Photo pages">
+            {% if photos.has_prev %}<a class="btn btn-outline-primary" href="{{ gallery_link(photos_page=photos.prev_num, anchor='#photos') }}" rel="prev"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Newer photos</a>{% endif %}
+            <span class="gallery-pager-info">Page {{ photos.page }} of {{ photos.pages }}</span>
+            {% if photos.has_next %}<a class="btn btn-gold" href="{{ gallery_link(photos_page=photos.next_num, anchor='#photos') }}" rel="next">More photos <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>{% endif %}
+        </nav>
+        {% endif %}
+        {% else %}
+        <p class="empty-note">{% if album %}There are no photos in this album yet. <a href="{{ gallery_link(photos_page=1, album_value='', anchor='#photos') }}">See all photos</a>.{% else %}Photos from our services and events will appear here soon. Please check back.{% endif %}</p>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Video Gallery -->
+<section class="gallery-section gallery-section--videos" id="videos" aria-labelledby="videos-title">
+    <div class="container">
+        <div class="section-head">
+            <h2 class="display-heading" id="videos-title">Video Gallery</h2>
+            <p>Watch highlights from church life. Videos only load when you press play.</p>
+        </div>
+
+        {% if videos.items %}
+        <ul class="video-grid">
+            {% for v in videos.items %}
+            <li class="video-card">
+                {% if v.source == 'youtube' %}
+                    {%- set embed = youtube_embed_url(v.youtube_url) -%}
+                    {%- set vid = embed.rsplit('/', 1)[-1] if embed else '' -%}
+                    {% if vid %}
+                    <div class="video-frame media-frame media-frame--16x9" data-youtube-facade>
+                        <img class="media-frame__img" src="{{ url_for('static', filename=v.poster_filename) if v.poster_filename else 'https://i.ytimg.com/vi/' ~ vid ~ '/hqdefault.jpg' }}" alt="" width="480" height="270" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                        <span class="media-frame__fallback media-frame__fallback--icon" aria-hidden="true"><i class="fa-solid fa-film"></i></span>
+                        <a class="video-play" href="https://www.youtube.com/watch?v={{ vid }}" data-youtube-id="{{ vid }}" data-title="{{ v.title }}" target="_blank" rel="noopener">
+                            <span class="video-play-icon" aria-hidden="true"><i class="fa-solid fa-play"></i></span>
+                            <span class="visually-hidden">Play video: {{ v.title }}</span>
+                        </a>
+                    </div>
+                    {% endif %}
+                {% elif v.video_filename %}
+                    <div class="video-frame media-frame media-frame--16x9">
+                        <video class="media-frame__img" controls preload="none" playsinline
+                               {% if v.poster_filename %}poster="{{ url_for('static', filename=v.poster_filename) }}"{% endif %}
+                               aria-label="{{ v.title }}">
+                            <source src="{{ url_for('static', filename=v.video_filename) }}" type="{{ 'video/webm' if v.video_filename.endswith('.webm') else 'video/mp4' }}">
+                            <a href="{{ url_for('static', filename=v.video_filename) }}">Download the video: {{ v.title }}</a>
+                        </video>
+                    </div>
+                {% endif %}
+                <div class="video-body">
+                    <h3 class="video-title">{{ v.title }}</h3>
+                    {% if v.taken_on %}<p class="video-date"><time datetime="{{ v.taken_on.isoformat() }}">{{ v.taken_on.day }} {{ v.taken_on.strftime('%B %Y') }}</time></p>{% endif %}
+                    {% if v.description %}<p class="video-desc">{{ v.description }}</p>{% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% if videos.pages > 1 %}
+        <nav class="gallery-pager" aria-label="Video pages">
+            {% if videos.has_prev %}<a class="btn btn-outline-primary" href="{{ gallery_link(videos_page=videos.prev_num, anchor='#videos') }}" rel="prev"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Newer videos</a>{% endif %}
+            <span class="gallery-pager-info">Page {{ videos.page }} of {{ videos.pages }}</span>
+            {% if videos.has_next %}<a class="btn btn-gold" href="{{ gallery_link(videos_page=videos.next_num, anchor='#videos') }}" rel="next">More videos <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>{% endif %}
+        </nav>
+        {% endif %}
+        {% else %}
+        <p class="empty-note">Videos from our services and events will appear here soon. You can also watch sermons on the <a href="{{ url_for('main.sermons') }}">Sermons page</a>.</p>
+        {% endif %}
+    </div>
+</section>
+
+{% endblock %}
+
+{% block extra_js %}<script src="{{ url_for('static', filename='js/gallery.js') }}" defer></script>{% endblock %}

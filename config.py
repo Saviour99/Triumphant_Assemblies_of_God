@@ -62,15 +62,14 @@ class Config:
     PAYSTACK_SECRET_KEY = os.getenv('PAYSTACK_SECRET_KEY', '')
     PAYSTACK_PUBLIC_KEY = os.getenv('PAYSTACK_PUBLIC_KEY', '')
 
-    # Mailchimp newsletter (app/mailchimp.py). Server prefix is derived from
-    # the API key's "-usXX" suffix when left blank. SITE_URL is the absolute
-    # public base URL used for image/links inside emails (never request.host).
-    MAILCHIMP_API_KEY = os.getenv('MAILCHIMP_API_KEY', '')
-    MAILCHIMP_SERVER_PREFIX = os.getenv('MAILCHIMP_SERVER_PREFIX', '')
-    MAILCHIMP_AUDIENCE_ID = os.getenv('MAILCHIMP_AUDIENCE_ID', '')
-    MAILCHIMP_FROM_NAME = os.getenv('MAILCHIMP_FROM_NAME', '') or 'Triumphant Assemblies of God'
-    MAILCHIMP_REPLY_TO = os.getenv('MAILCHIMP_REPLY_TO', '')
+    # SITE_URL is the absolute public base URL used for image/links inside
+    # emails (never request.host).
     SITE_URL = os.getenv('SITE_URL', '')
+
+    # Newsletter (app/newsletter_resend.py): Resend segment (formerly
+    # "audience") the newsletter Broadcasts go to. Admin-saved value on the
+    # Integrations page wins (app/integrations.py).
+    RESEND_AUDIENCE_ID = os.getenv('RESEND_AUDIENCE_ID', '')
 
     # Transactional email (app/email_utils.py, app/resend_client.py).
     # RESEND_API_KEY set -> Resend; else SMTP_HOST -> SMTP; else logged only.
@@ -91,6 +90,15 @@ class Config:
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB
     UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'app/static/uploads')
     ALLOWED_EXTENSIONS = {'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'mp3', 'mp4'}
+
+    # Media compression (app/media.py): uploads are shrunk after validation
+    # (images inline, audio/video on a background worker); existing files
+    # via `flask media compress`.
+    MEDIA_COMPRESS_ENABLED = os.getenv('MEDIA_COMPRESS_ENABLED', 'true').lower() in ('1', 'true', 'yes', 'on')
+    MEDIA_IMAGE_MAX_PX = int(os.getenv('MEDIA_IMAGE_MAX_PX', '1920'))    # long edge
+    MEDIA_AVATAR_MAX_PX = int(os.getenv('MEDIA_AVATAR_MAX_PX', '512'))
+    MEDIA_AUDIO_BITRATE = os.getenv('MEDIA_AUDIO_BITRATE', '96k')         # MP3, speech-friendly
+    MEDIA_VIDEO_CRF = int(os.getenv('MEDIA_VIDEO_CRF', '28'))             # H.264; higher = smaller
     
     # Pagination
     ITEMS_PER_PAGE = 12
@@ -163,6 +171,7 @@ class TestingConfig(Config):
     SQLALCHEMY_DATABASE_URI = f"mysql://{os.getenv('MYSQL_USER', 'root')}:{os.getenv('MYSQL_PASSWORD', '')}@{os.getenv('MYSQL_HOST', 'localhost')}/{MYSQL_DB}"  
     CACHE_TYPE = 'SimpleCache'
     WTF_CSRF_ENABLED = False
+    MEDIA_COMPRESS_ENABLED = False  # tests enable/mock it explicitly
 
 config = {
     'development': DevelopmentConfig,

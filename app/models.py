@@ -7,6 +7,7 @@ no DROP/TRUNCATE, ever). Keep this file and init_db.py in sync by hand.
 """
 
 from datetime import datetime
+from sqlalchemy import event
 from app import db
 
 
@@ -31,11 +32,22 @@ ADMIN_SECTION_GROUPS = [
         ('ebooks', 'E-books'),
         ('testimonies', 'Testimonies'),
         ('events', 'Events'),
+        ('executives', 'Executives'),
     ]),
 ]
 ADMIN_SECTION_KEYS = [key for _, items in ADMIN_SECTION_GROUPS for key, _ in items]
 ADMIN_SECTION_LABELS = {key: label for _, items in ADMIN_SECTION_GROUPS for key, label in items}
 DEFAULT_NEW_ADMIN_SECTIONS = ['dashboard']
+
+# Sections every active admin account always has, whatever its role or
+# stored permission list (owner rule: all roles manage the Gallery). They
+# are not grantable checkboxes; `Admin.permission_list` appends them, so
+# `Admin.can('gallery')` / `@permission_required('gallery')` pass for all.
+ALWAYS_GRANTED_SECTIONS = [
+    ('gallery', 'Gallery'),
+]
+ALWAYS_GRANTED_SECTION_KEYS = [key for key, _ in ALWAYS_GRANTED_SECTIONS]
+ADMIN_SECTION_LABELS.update(dict(ALWAYS_GRANTED_SECTIONS))
 
 
 class Admin(db.Model):
@@ -75,15 +87,16 @@ class Admin(db.Model):
 
     @property
     def permission_list(self):
-        """Effective section keys this account may use, in sidebar order."""
+        """Effective section keys this account may use, in sidebar order,
+        plus the always-granted sections (ALWAYS_GRANTED_SECTION_KEYS)."""
         if self.has_all_sections:
-            return list(ADMIN_SECTION_KEYS)
+            return list(ADMIN_SECTION_KEYS) + list(ALWAYS_GRANTED_SECTION_KEYS)
         import json
         try:
             stored = json.loads(self.permissions) or []
         except (TypeError, ValueError):
             stored = []
-        return [k for k in ADMIN_SECTION_KEYS if k in stored]
+        return [k for k in ADMIN_SECTION_KEYS if k in stored] + list(ALWAYS_GRANTED_SECTION_KEYS)
 
     def set_permissions(self, keys):
         import json
@@ -163,6 +176,11 @@ class Member(db.Model):
     reset_token_expires_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # Member ID shown to people (e.g. "K7M4RXQ", app/member_codes.py). Set
+    # automatically on insert (listener below), backfilled by init_db.py.
+    # Nullable only so the additive ALTER works on existing rows. Never
+    # editable, never reused.
+    member_code = db.Column(db.String(12), unique=True, nullable=True)
 
     donations = db.relationship('Giving', backref='member', lazy='dynamic')
 
@@ -190,6 +208,16 @@ class Member(db.Model):
     def check_password(self, raw_password):
         from werkzeug.security import check_password_hash
         return check_password_hash(self.password_hash, raw_password)
+
+
+@event.listens_for(Member, 'before_insert')
+def _assign_member_code(mapper, connection, target):
+    """Every new member gets a Member ID, whichever path created it
+    (pre-checked against the table; UNIQUE + commit_new_member() retry
+    cover a race)."""
+    if not target.member_code:
+        from app.member_codes import code_in_use_sa, unique_member_code
+        target.member_code = unique_member_code(code_in_use_sa(connection))
 
 
 class VideoSermon(db.Model):
@@ -281,19 +309,68 @@ class Testimony(db.Model):
 
 class Event(db.Model):
     """Church events shown on the public /events page. Only is_published
-    rows are public; past/upcoming split is by start_at vs. now."""
+    rows are public; past/upcoming split is by start_at vs. now.
+
+    The table predates this model: `event_date` and `image_url` are the
+    original columns, kept (never dropped). `start_at` is the real date
+    field — init_db.py backfills it from event_date, and the app writes
+    event_date = start_at on every save because the legacy column is
+    NOT NULL. A row whose start_at is still NULL is hidden everywhere."""
     __tablename__ = 'events'
 
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(255), nullable=False)
     description = db.Column(db.Text, nullable=True)
-    start_at = db.Column(db.DateTime, nullable=False)
+    start_at = db.Column(db.DateTime, nullable=True)   # NULL only on un-backfilled legacy rows; the form requires it
     end_at = db.Column(db.DateTime, nullable=True)
     location = db.Column(db.String(255), nullable=True)
     image_filename = db.Column(db.String(500), nullable=True)  # relative to static/, e.g. uploads/events/x.jpg
     is_published = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # Legacy columns (original schema) — optional in the model.
+    event_date = db.Column(db.DateTime, nullable=True)
+    image_url = db.Column(db.String(500), nullable=True)
+
+    @property
+    def image_src(self):
+        """URL to render for the event image, or None: an uploaded file
+        (image_filename, under static/) wins; otherwise a legacy external
+        http(s) image_url is used as-is."""
+        if self.image_filename:
+            from flask import url_for
+            return url_for('static', filename=self.image_filename)
+        if self.image_url and self.image_url.startswith(('http://', 'https://')):
+            return self.image_url
+        return None
+
+
+class ChurchExecutive(db.Model):
+    """Church executives shown on the About page (picture, full name,
+    role/position only), separate from the hand-written board/leadership
+    block. Only is_published rows are public, ordered by display_order
+    then id. photo_filename is relative to static/, e.g.
+    uploads/executives/<uuid>.jpg; NULL shows an initials monogram."""
+    __tablename__ = 'church_executives'
+
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(255), nullable=False)
+    role_title = db.Column(db.String(255), nullable=False)
+    photo_filename = db.Column(db.String(500), nullable=True)
+    display_order = db.Column(db.Integer, nullable=False, default=0)
+    is_published = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def initials(self):
+        """One or two letters for the no-photo monogram."""
+        parts = [p for p in (self.full_name or '').split() if p[:1].isalpha()]
+        if not parts:
+            return '?'
+        if len(parts) == 1:
+            return parts[0][0].upper()
+        return (parts[0][0] + parts[-1][0]).upper()
 
 
 class LiveStreamSetting(db.Model):
@@ -350,7 +427,7 @@ class IntegrationSettingLog(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     setting_key = db.Column(db.String(64), nullable=False)
-    action = db.Column(db.String(20), nullable=False)   # saved | removed | test_sent | test_failed
+    action = db.Column(db.String(20), nullable=False)   # saved | removed | test_sent | test_ok | test_failed
     admin_id = db.Column(db.Integer, db.ForeignKey('admins.id'), nullable=True)
     changed_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -389,7 +466,7 @@ class NewsletterSubscriber(db.Model):
 
 
 class NewsletterCampaign(db.Model):
-    """A newsletter written in the admin and sent through Mailchimp
+    """A newsletter written in the admin and sent as a Resend Broadcast
     (app/admin_newsletter.py). status: draft | sending | sent | failed —
     only ever advanced with a conditional UPDATE so a double-click can't
     send twice."""
@@ -427,6 +504,50 @@ class Giving(db.Model):
     paystack_reference = db.Column(db.String(255), unique=True, nullable=True)
     status = db.Column(db.String(20), nullable=False, default='pending')  # pending|completed|failed
     member_id = db.Column(db.Integer, db.ForeignKey('members.id'), nullable=True)
+
+
+class GalleryPhoto(db.Model):
+    """Public /gallery photos (admin: 'gallery' section, always granted).
+    image_filename is relative to static/, e.g. uploads/gallery/photos/x.jpg.
+    Hard-deleted one row at a time (nothing references it), file removed too."""
+    __tablename__ = 'gallery_photos'
+
+    id = db.Column(db.Integer, primary_key=True)
+    image_filename = db.Column(db.String(500), nullable=False)
+    caption = db.Column(db.String(255), nullable=True)
+    album = db.Column(db.String(100), nullable=True)          # e.g. "Sunday service", "Youth"
+    taken_on = db.Column(db.Date, nullable=True)
+    is_published = db.Column(db.Boolean, nullable=False, default=True)
+    uploaded_by_admin_id = db.Column(db.Integer, db.ForeignKey('admins.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    uploaded_by = db.relationship('Admin')
+
+    @property
+    def image_src(self):
+        from flask import url_for
+        return url_for('static', filename=self.image_filename)
+
+
+class GalleryVideo(db.Model):
+    """Public /gallery videos: a YouTube link (source='youtube') or an
+    uploaded MP4/WebM (source='upload', files under static/uploads/gallery/
+    videos/). Same single-row delete rule as GalleryPhoto."""
+    __tablename__ = 'gallery_videos'
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    source = db.Column(db.String(10), nullable=False, default='youtube')  # 'youtube' | 'upload'
+    youtube_url = db.Column(db.String(500), nullable=True)
+    video_filename = db.Column(db.String(500), nullable=True)
+    poster_filename = db.Column(db.String(500), nullable=True)
+    taken_on = db.Column(db.Date, nullable=True)
+    is_published = db.Column(db.Boolean, nullable=False, default=True)
+    uploaded_by_admin_id = db.Column(db.Integer, db.ForeignKey('admins.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    uploaded_by = db.relationship('Admin')
 
 
 # Secondary indexes for list/dashboard sorting and filtering — created

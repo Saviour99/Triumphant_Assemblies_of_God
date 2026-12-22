@@ -17,6 +17,7 @@ call itself also carries an Idempotency-Key.
 """
 
 from datetime import datetime, timedelta, timezone
+from email.utils import parseaddr
 
 from flask import (
     render_template, redirect, url_for, flash, request, current_app, Response, abort
@@ -101,6 +102,13 @@ def _render_form(form):
     )
 
 
+def preview_snippet(body_text, limit=140):
+    """What an inbox shows after the subject when there's no preview text:
+    the start of the message, on one line."""
+    flat = ' '.join((body_text or '').replace('**', '').split())
+    return flat if len(flat) <= limit else flat[:limit].rsplit(' ', 1)[0] + '...'
+
+
 def _transition(campaign_id, new_status, from_statuses, *extra_filters, **fields):
     """Atomic status change: one conditional UPDATE, True only if this call
     made the transition."""
@@ -137,6 +145,18 @@ def newsletter_panel_context():
         'nl_reply_to': provider.reply_to_for(current_user.email),
         'nl_from': provider.from_address(),
         'nl_integrations_url': integrations_url(),
+        **preview_sender_context(),
+    }
+
+
+def preview_sender_context():
+    """Sender name/address and SITE_URL state for the inbox-style header
+    above the email preview. MAIL_FROM looks like 'Name <addr@domain>'."""
+    name, addr = parseaddr(provider.from_address() or '')
+    return {
+        'nl_sender_name': name or 'Triumphant Assemblies of God',
+        'nl_sender_email': addr,
+        'nl_site_url': provider.site_url(),
     }
 
 
@@ -174,7 +194,8 @@ def _compose(campaign=None):
         mode='preview')
     return render_template(
         'admin/newsletter_compose.html', form=form, campaign=campaign,
-        preview_html=preview_html, subscriber_count=NewsletterSubscriber.query.count(),
+        preview_html=preview_html, preview_snippet=preview_snippet(form.body_text.data),
+        subscriber_count=NewsletterSubscriber.query.count(),
         **newsletter_panel_context()
     )
 
@@ -219,6 +240,7 @@ def newsletter_detail(campaign_id):
         'admin/newsletter_detail.html', campaign=campaign,
         editable=campaign.status in EDITABLE, stuck=_is_stuck(campaign),
         preview_html=_render(campaign, 'preview'),
+        preview_snippet=preview_snippet(campaign.body_text),
         subscriber_count=NewsletterSubscriber.query.count(),
         **newsletter_panel_context()
     )

@@ -1,0 +1,64 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill %}
+{% block title %}Import Finished - Admin{% endblock %}
+{% block page_title %}Import finished{% endblock %}
+
+{% block page_intro %}{{ result.filename }}, imported {{ result.imported_at }}.{% endblock %}
+{% block page_actions %}
+    {% if result.rows %}
+    <a href="{{ url_for('admin.member_import_skipped_csv', token=token) }}" class="btn btn-admin-quiet" download><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Download skipped rows</a>
+    {% endif %}
+    <a href="{{ url_for('admin.members_list') }}" class="btn btn-admin-gold">View members</a>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-strip" aria-label="Import results">
+    <div class="kpi kpi-primary"><span class="kpi-label"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Added</span><span class="kpi-value">{{ '{:,}'.format(result.counts.add) }}</span></div>
+    <div class="kpi"><span class="kpi-label"><i class="fa-solid fa-clone" aria-hidden="true"></i> Duplicates skipped</span><span class="kpi-value">{{ '{:,}'.format(result.counts.duplicate) }}</span></div>
+    <div class="kpi"><span class="kpi-label"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Invalid skipped</span><span class="kpi-value">{{ '{:,}'.format(result.counts.invalid) }}</span></div>
+</section>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <section class="panel panel-table">
+            <div class="panel-head"><h2 class="panel-title">Added<span class="panel-sub">{{ result.counts.add }} member{{ 's' if result.counts.add != 1 }}{% if result.counts.add > result.added|length %}, first {{ result.added|length }} shown{% endif %}</span></h2></div>
+            <div class="table-wrap">
+                <table class="table-admin">
+                    <thead><tr><th scope="col">Member ID</th><th scope="col">Name</th></tr></thead>
+                    <tbody>
+                        {% for a in result.added %}
+                        <tr>
+                            <td class="nowrap"><span class="member-code">{{ a.member_code }}</span></td>
+                            <td><span class="cell-primary">{{ a.name | title }}</span><span class="cell-sub">{{ a.email }}</span></td>
+                        </tr>
+                        {% else %}
+                        {{ empty_row(2, 'fa-users', 'Nobody was added') }}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="panel panel-table">
+            <div class="panel-head"><h2 class="panel-title">Skipped<span class="panel-sub">{{ result.rows|length }} row{{ 's' if result.rows|length != 1 }}</span></h2></div>
+            <div class="table-wrap">
+                <table class="table-admin">
+                    <thead><tr><th scope="col" class="num">Row</th><th scope="col">Reason</th><th scope="col">Email</th></tr></thead>
+                    <tbody>
+                        {% for r in result.rows %}
+                        <tr>
+                            <td class="num cell-muted">{{ r.line }}</td>
+                            <td>{% if r.status == 'duplicate' %}{{ status_pill('pending', 'Duplicate') }}{% else %}{{ status_pill('failed', 'Invalid') }}{% endif %}<span class="cell-sub">{{ r.reason }}</span></td>
+                            <td>{{ r['values'].email or '–' }}</td>
+                        </tr>
+                        {% else %}
+                        {{ empty_row(3, 'fa-circle-check', 'Nothing was skipped') }}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

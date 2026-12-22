@@ -21,9 +21,12 @@
             <p>Everyone is welcome at every gathering. If it's your first time, the Sunday Joint Service is the best place to start.</p>
         </div>
 
+        {#- Times come from Site settings (admin); first service listed per day. -#}
+        {%- set _by_day = {} -%}
+        {%- for s in church_info.services if s.day not in _by_day -%}{%- set _ = _by_day.update({s.day: s.time_display}) -%}{%- endfor %}
         <ol class="schedule">
             <li class="schedule-row">
-                <div class="schedule-when"><span class="day">Sunday</span><span class="time">7:00 to 10:30 AM</span></div>
+                <div class="schedule-when"><span class="day">Sunday</span><span class="time">{{ _by_day.get('Sunday', '7:00 to 10:30 AM') }}</span></div>
                 <img src="{{ url_for('static', filename='img/content/sunday-congregation.jpg') }}" alt="Congregation singing during a Sunday service" loading="lazy">
                 <div class="schedule-what">
                     <h3>Sunday Worship Service</h3>
@@ -39,7 +42,7 @@
                 </div>
             </li>
             <li class="schedule-row">
-                <div class="schedule-when"><span class="day">Monday</span><span class="time">7:00 PM</span></div>
+                <div class="schedule-when"><span class="day">Monday</span><span class="time">{{ _by_day.get('Monday', '7:00 PM') }}</span></div>
                 <img src="{{ url_for('static', filename='img/content/women-worship.jpg') }}" alt="Women worshipping together in church" loading="lazy">
                 <div class="schedule-what">
                     <h3>Women Ministry Meeting</h3>
@@ -47,7 +50,7 @@
                 </div>
             </li>
             <li class="schedule-row">
-                <div class="schedule-when"><span class="day">Tuesday</span><span class="time">7:00 PM</span></div>
+                <div class="schedule-when"><span class="day">Tuesday</span><span class="time">{{ _by_day.get('Tuesday', '7:00 PM') }}</span></div>
                 <img src="{{ url_for('static', filename='img/content/bible-study-reading.jpg') }}" alt="A man reading his Bible" loading="lazy">
                 <div class="schedule-what">
                     <h3>Bible Studies Meeting</h3>
@@ -55,7 +58,7 @@
                 </div>
             </li>
             <li class="schedule-row">
-                <div class="schedule-when"><span class="day">Wednesday</span><span class="time">7:00 PM</span></div>
+                <div class="schedule-when"><span class="day">Wednesday</span><span class="time">{{ _by_day.get('Wednesday', '7:00 PM') }}</span></div>
                 <img src="{{ url_for('static', filename='img/content/congregation-worship.jpg') }}" alt="Congregation with hands raised in worship" loading="lazy">
                 <div class="schedule-what">
                     <h3>Midweek Prayer Meeting</h3>
@@ -63,7 +66,7 @@
                 </div>
             </li>
             <li class="schedule-row">
-                <div class="schedule-when"><span class="day">Thursday</span><span class="time">7:00 PM</span></div>
+                <div class="schedule-when"><span class="day">Thursday</span><span class="time">{{ _by_day.get('Thursday', '7:00 PM') }}</span></div>
                 <img src="{{ url_for('static', filename='img/content/youth-prayer-2.jpg') }}" alt="A young person praying" loading="lazy">
                 <div class="schedule-what">
                     <h3>Youth Meeting</h3>
@@ -80,7 +83,10 @@
 {% macro event_card(ev, idx, past=False) -%}
 {%- set event_fallback_images = ['img/content/congregation-worship.jpg', 'img/content/choir-african-dress.jpg', 'img/content/women-worship.jpg'] -%}
 <article class="program-item{{ ' is-past' if past }}">
-    <img src="{{ url_for('static', filename=ev.image_filename or event_fallback_images[idx % 3]) }}" alt="" loading="lazy" width="900" height="675">
+    <div class="program-media media-frame media-frame--4x3">
+        <img class="media-frame__img" src="{{ ev.image_src or url_for('static', filename=event_fallback_images[idx % 3]) }}" alt="" loading="lazy" decoding="async" width="900" height="675">
+        <span class="media-frame__fallback media-frame__fallback--icon" aria-hidden="true"><i class="fa-solid fa-calendar-days"></i></span>
+    </div>
     <p class="program-date">
         <time datetime="{{ ev.start_at.isoformat() }}">{{ ev.start_at.strftime('%A') }}, {{ ev.start_at.day }} {{ ev.start_at.strftime('%B %Y') }}</time>
         {%- if ev.start_at.hour or ev.start_at.minute %}, {{ ev.start_at.strftime('%I:%M %p').lstrip('0') }}{% endif %}

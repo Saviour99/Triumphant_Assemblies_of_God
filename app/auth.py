@@ -14,11 +14,13 @@ from werkzeug.utils import secure_filename
 from app import db, limiter
 from app.decorators import member_required
 from app.email_utils import send_password_reset
+from app.media import optimise_new_image
 from app.forms import (
     MemberRegisterForm, MemberLoginForm,
     MemberForgotPasswordForm, MemberResetPasswordForm, MemberAvatarForm
 )
 from app.models import Member, Giving
+from app.member_codes import commit_new_member
 from app.security import (
     safe_next_url, external_url, password_fingerprint, fingerprints_match,
     burn_password_check, bind_session_to_password
@@ -50,6 +52,35 @@ def _remove_old_avatar(relative_path):
         pass
 
 
+def _notify_new_member(member):
+    """Best-effort alert to the church inbox (MAIL_NOTIFY_TO) for a new
+    website registration. Goes to the church, so the member's own name /
+    email are fine here. Sent from a background thread by notify_church();
+    never raises, never delays or changes the registration response."""
+    try:
+        from datetime import datetime, timezone
+        from app.email_utils import notify_church
+        details = [('Name', member.full_name or '-')]
+        code = getattr(member, 'member_code', None)
+        if code:
+            details.append(('Member ID', code))
+        details += [
+            ('Email', member.email or '-'),
+            ('Phone', member.phone or '-'),
+            ('Registered', datetime.now(timezone.utc).strftime('%d %b %Y, %H:%M UTC')),
+        ]
+        return notify_church(
+            'New member registration', 'New member registered', details,
+            paragraphs=['Someone created a member account on the church website.'],
+            cta_label='View member profile',
+            cta_url=external_url('admin.member_profile', member_id=member.id),
+            category='member_registered',
+        )
+    except Exception as exc:  # noqa: BLE001
+        current_app.logger.error(f'new member alert failed: {type(exc).__name__}')
+        return None
+
+
 @auth_bp.route('/register', methods=['GET', 'POST'])
 @limiter.limit('5 per hour', methods=['POST'])
 def register():
@@ -64,13 +95,14 @@ def register():
         email = form.email.data.lower().strip()
         if not Member.query.filter_by(email=email).first():
             member = Member(
-                full_name=sanitize_text(form.full_name.data),
+                full_name=sanitize_text(form.full_name.data, single_line=True),
                 email=email,
                 phone=form.phone.data.strip() if form.phone.data else None
             )
             member.set_password(form.password.data)
             db.session.add(member)
-            db.session.commit()
+            commit_new_member(member)  # Member ID assigned on insert (app/member_codes.py)
+            _notify_new_member(member)  # background alert to MAIL_NOTIFY_TO; never raises
         # Same response whether or not the email was already registered, so
         # the form can't be used to discover who has an account.
         flash('Registration received. Please log in. If you already had an account '
@@ -129,7 +161,9 @@ def profile():
             os.makedirs(dest_dir, exist_ok=True)
             form.avatar.data.save(os.path.join(dest_dir, stored_name))
             previous = current_user.avatar_filename
-            current_user.avatar_filename = f"uploads/avatars/{stored_name}"
+            current_user.avatar_filename = optimise_new_image(
+                os.path.join(dest_dir, stored_name), f"uploads/avatars/{stored_name}",
+                max_px=current_app.config.get('MEDIA_AVATAR_MAX_PX'))
             db.session.commit()
             _remove_old_avatar(previous)
             flash('Profile photo updated.', 'success')

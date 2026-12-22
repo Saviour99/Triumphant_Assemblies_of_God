@@ -17,7 +17,7 @@ Only the developer and pastor roles may edit these (app/admin_site_settings.py).
 
 import json
 import re
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from app import cache, db
 
@@ -53,10 +53,14 @@ DEFAULTS = {
     'whatsapp': '0501116130',
     'email': 'triumphantag@gmail.com',
     'office_hours': 'Monday – Friday: 10:00 AM – 5:00 PM\nSaturday: 10:00 AM – 2:00 PM',
-    'maps_query': 'Triumphant Assemblies of God Ghana, Zuman, Accra, Ghana',
+    # Literal address string per CLAUDE.md (no invented coordinates).
+    'maps_query': 'Triumphant Assemblies of God Ghana, Dansoman, between Atomic and Glefe, Accra',
+    # About page history: commissioned and services began 1994, formally
+    # constituted 1997. (The old footer/meta "since 1998" contradicted it.)
+    'founded_year': '1994',
     'giving_note': '',
     'footer_about': ('A Place of Triumph, Love & Purpose. Serving the people of Accra, Ghana, '
-                     'and the nations since 1998 through the power of the Holy Spirit.'),
+                     'and the nations since 1994 through the power of the Holy Spirit.'),
     'service_times': [
         {'day': 'Sunday', 'name': 'Joint Service', 'start': '07:00', 'end': '10:30', 'note': ''},
         {'day': 'Monday', 'name': 'Women Fellowship', 'start': '19:00', 'end': '', 'note': ''},
@@ -70,7 +74,15 @@ DEFAULTS = {
     'social_tiktok': '',
     'social_x': '',
     'social_whatsapp_channel': '',
+    # Leadership "Send a Message" links on the About page; blank = hidden
+    # (the old placeholders like pastor@tag.com were not real mailboxes).
+    'leader_email_pastor': '',
+    'leader_email_deacon_hospitality': '',
+    'leader_email_deacon_youth': '',
+    'leader_email_deaconess': '',
 }
+LEADER_EMAIL_KEYS = ['leader_email_pastor', 'leader_email_deacon_hospitality',
+                     'leader_email_deacon_youth', 'leader_email_deaconess']
 SETTING_KEYS = list(DEFAULTS.keys())
 
 FIELD_LABELS = {
@@ -79,6 +91,11 @@ FIELD_LABELS = {
     'whatsapp': 'WhatsApp number', 'email': 'Email', 'office_hours': 'Office hours',
     'maps_query': 'Google Maps search', 'giving_note': 'Giving details',
     'footer_about': 'Footer about text', 'service_times': 'Service times',
+    'founded_year': 'Founded year',
+    'leader_email_pastor': 'Senior Pastor email',
+    'leader_email_deacon_hospitality': 'Deacon of Hospitality email',
+    'leader_email_deacon_youth': 'Youth Ministry Liaison email',
+    'leader_email_deaconess': 'Deaconess email',
     **{f'social_{k}': label for k, label, _, _ in SOCIAL_PLATFORMS},
 }
 
@@ -87,6 +104,8 @@ MAX_LENGTHS = {
     'phone': 30, 'phone_alt': 30, 'whatsapp': 30, 'email': 255,
     'office_hours': 500, 'maps_query': 255, 'giving_note': 1000, 'footer_about': 500,
     **{f'social_{k}': 500 for k in SOCIAL_KEYS},
+    'founded_year': 4,
+    **{k: 255 for k in LEADER_EMAIL_KEYS},
 }
 MAX_SERVICE_ROWS = 20
 SERVICE_NAME_MAX = 80
@@ -269,11 +288,42 @@ def build_church_info(values):
         'footer_about': values.get('footer_about') or '',
         'socials': socials,
         'social': social,
+        'founded_year': values.get('founded_year') or '',
+        'leader_emails': {k[len('leader_email_'):]: (values.get(k) or '') for k in LEADER_EMAIL_KEYS},
     }
 
 
 def default_church_info():
     return build_church_info(DEFAULTS)
+
+
+# ---- Google Maps links (keyless) -------------------------------------------
+# Every map/directions link on the site is built here from the admin-edited
+# `maps_query` (a plain text search, never invented lat/lng). Registered as
+# Jinja globals in app/__init__.py. The embed host must stay allowed by the
+# CSP frame-src there ('www.google.com': `/maps?...&output=embed` 301s to
+# www.google.com/maps/embed, so one host covers the whole redirect chain).
+MAPS_EMBED_HOST = 'www.google.com'
+
+
+def _maps_q(query):
+    return quote((query or '').strip() or DEFAULTS['maps_query'], safe='')
+
+
+def maps_embed_url(query=None):
+    """Keyless Google Maps embed (iframe src) for a text search."""
+    return f'https://{MAPS_EMBED_HOST}/maps?q={_maps_q(query)}&output=embed'
+
+
+def maps_directions_url(query=None):
+    """Google Maps universal directions link. No origin: Google uses the
+    visitor's location itself (and opens the Maps app on phones)."""
+    return f'https://www.google.com/maps/dir/?api=1&destination={_maps_q(query)}'
+
+
+def maps_search_url(query=None):
+    """Google Maps universal 'view on map' link (place search)."""
+    return f'https://www.google.com/maps/search/?api=1&query={_maps_q(query)}'
 
 
 def get_church_info():

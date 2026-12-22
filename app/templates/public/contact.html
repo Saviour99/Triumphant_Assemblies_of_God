@@ -29,62 +29,60 @@
         <div class="contact-info-card">
           <h3 class="card-heading">Contact information</h3>
           <div class="contact-item">
-            <div class="contact-item-icon"><i class="fa-solid fa-location-dot"></i></div>
+            <div class="contact-item-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></div>
             <div class="contact-item-text">
               <h6>Address</h6>
               <p>{{ church_info.address }}</p>
               <button type="button" id="planVisitBtn" class="btn-gold-sm mt-2">
-                <i class="fa-solid fa-map-location-dot"></i> Plan Your Visit
+                <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Plan Your Visit
               </button>
             </div>
           </div>
           <div class="contact-item">
-            <div class="contact-item-icon"><i class="fa-solid fa-phone"></i></div>
+            <div class="contact-item-icon"><i class="fa-solid fa-phone" aria-hidden="true"></i></div>
             <div class="contact-item-text">
               <h6>Phone</h6>
-              <p><a href="tel:{{ church_info.phone|replace(' ', '') }}">{{ church_info.phone }}</a></p>
+              <p>{% if church_info.phone_tel %}<a href="tel:{{ church_info.phone_tel }}">{{ church_info.phone }}</a>{% else %}{{ church_info.phone }}{% endif %}{% if church_info.phone_alt %}<br />{% if church_info.phone_alt_tel %}<a href="tel:{{ church_info.phone_alt_tel }}">{{ church_info.phone_alt }}</a>{% else %}{{ church_info.phone_alt }}{% endif %}{% endif %}</p>
             </div>
           </div>
+          {% if church_info.email %}
           <div class="contact-item">
-            <div class="contact-item-icon"><i class="fa-solid fa-envelope"></i></div>
+            <div class="contact-item-icon"><i class="fa-solid fa-envelope" aria-hidden="true"></i></div>
             <div class="contact-item-text">
               <h6>Email</h6>
               <p><a href="mailto:{{ church_info.email }}">{{ church_info.email }}</a></p>
             </div>
           </div>
+          {% endif %}
+          {% if church_info.services %}
           <div class="contact-item">
-            <div class="contact-item-icon"><i class="fa-solid fa-church"></i></div>
+            <div class="contact-item-icon"><i class="fa-solid fa-church" aria-hidden="true"></i></div>
             <div class="contact-item-text">
-              <h6>Sunday Service</h6>
-              <p>Joint Service: 7:00 – 10:30 AM<br />Weeknight meetings Monday to Thursday, 7:00 PM</p>
+              <h6>Service times</h6>
+              <p>{% for s in church_info.services %}{{ s.day }}, {{ s.name }}: {{ s.time_display }}{% if s.note %} ({{ s.note }}){% endif %}{% if not loop.last %}<br />{% endif %}{% endfor %}</p>
             </div>
           </div>
+          {% endif %}
+          {% if church_info.office_hours_lines %}
           <div class="contact-item">
-            <div class="contact-item-icon"><i class="fa-solid fa-clock"></i></div>
+            <div class="contact-item-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></div>
             <div class="contact-item-text">
               <h6>Office Hours</h6>
-              <p>Monday – Friday: 10:00 AM – 5:00 PM<br />Saturday: 10:00 AM – 2:00 PM</p>
+              <p>{% for line in church_info.office_hours_lines %}{{ line }}{% if not loop.last %}<br />{% endif %}{% endfor %}</p>
             </div>
           </div>
+          {% endif %}
+          {% if church_info.socials %}
           <hr style="border-color:rgba(255,255,255,0.15);" />
           <h4 class="follow-label">Follow us</h4>
           <div class="social-row">
-            <a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" class="social-icon" aria-label="Facebook">
-                <i class="fa-brands fa-facebook-f"></i>
+            {% for s in church_info.socials %}
+            <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer" class="social-icon" aria-label="{{ s.label }}">
+                <i class="{{ s.icon }}" aria-hidden="true"></i>
             </a>
-            <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="social-icon" aria-label="YouTube">
-                <i class="fa-brands fa-youtube"></i>
-            </a>
-            <a href="https://www.instagram.com" target="_blank" rel="noopener noreferrer" class="social-icon" aria-label="Instagram">
-                <i class="fa-brands fa-instagram"></i>
-            </a>
-            <a href="https://www.twitter.com" target="_blank" rel="noopener noreferrer" class="social-icon" aria-label="Twitter/X">
-                <i class="fa-brands fa-x-twitter"></i>
-            </a>
-            <a href="https://www.tiktok.com" target="_blank" rel="noopener noreferrer" class="social-icon" aria-label="TikTok">
-                <i class="fa-brands fa-tiktok"></i>
-            </a>
+            {% endfor %}
           </div>
+          {% endif %}
         </div>
       </div>
       <!-- Contact Form -->
@@ -128,7 +126,7 @@
               </div>
               <div class="col-12">
                 <button type="submit" class="btn-primary-gold">
-                  <i class="fa-solid fa-paper-plane"></i> Send Message
+                  <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send Message
                 </button>
               </div>
             </div>
@@ -150,7 +148,7 @@
         <p class="text-muted mb-4">Our prayer team intercedes faithfully for every need shared with us. Nothing is too big or too small for God. Share your heart; we stand with you.</p>
         <div class="d-flex align-items-start gap-3 mb-3">
           <div class="ministry-icon" style="width:48px;height:48px;min-width:48px;font-size:1.2rem">
-            <i class="fa-solid fa-users"></i>
+            <i class="fa-solid fa-hands-praying" aria-hidden="true"></i>
           </div>
           <div>
             <h6 class="fw-700 text-royal mb-1">Intercession Team</h6>
@@ -159,7 +157,7 @@
         </div>
         <div class="d-flex align-items-start gap-3">
           <div class="ministry-icon" style="width:48px;height:48px;min-width:48px;font-size:1.2rem">
-            <i class="fa-solid fa-envelope-open-text"></i>
+            <i class="fa-solid fa-shield-heart" aria-hidden="true"></i>
           </div>
           <div>
             <h6 class="fw-700 text-royal mb-1">Confidential &amp; Caring</h6>
@@ -204,7 +202,7 @@
               </div>
               <div class="col-12">
                 <button type="submit" class="btn-primary-gold">
-                  <i class="fa-solid fa-paper-plane"></i> Submit Prayer Request
+                  <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submit Prayer Request
                 </button>
               </div>
             </div>
@@ -225,12 +223,15 @@
           </div>
         </div>
         <div class="map-container">
-            <iframe title="Map showing Triumphant Assemblies of God, Dansoman" src="https://maps.google.com/maps?q={{ 'Triumphant Assemblies of God Ghana, Zuman, Accra, Ghana' | urlencode }}&output=embed" width="100%" height="500" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <iframe title="Google map showing {{ church_info.address }}" src="{{ maps_embed_url(church_info.maps_query) }}" width="100%" height="500" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
         </div>
         <div class="text-center mt-4">
-            <button type="button" id="getDirectionsBtn" class="btn-primary-gold">
-                <i class="fa-solid fa-diamond-turn-right"></i> Get Directions From My Location
-            </button>
+            {#- A real link (works without JS, never popup-blocked, opens the Maps
+                app on phones). main.js adds the visitor's coordinates as the
+                origin only if they have already granted location access. -#}
+            <a id="getDirectionsBtn" class="btn-primary-gold" href="{{ maps_directions_url(church_info.maps_query) }}" target="_blank" rel="noopener noreferrer">
+                <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Get Directions From My Location<span class="visually-hidden"> (opens Google Maps in a new tab)</span>
+            </a>
         </div>
     </div>
 </section>
@@ -243,21 +244,34 @@
             <h2 class="display-heading" id="channels-title">Other ways to connect</h2>
         </div>
         <ul class="channel-list">
+            {% if church_info.whatsapp_url %}
             <li>
                 <i class="fab fa-whatsapp" aria-hidden="true"></i>
                 <div><h3>WhatsApp</h3><p>Chat with us for quick responses.</p></div>
-                <a href="https://wa.me/233501116130" class="text-link" target="_blank" rel="noopener noreferrer">Message us</a>
+                <a href="{{ church_info.whatsapp_url }}" class="text-link" target="_blank" rel="noopener noreferrer">Message us</a>
             </li>
+            {% endif %}
+            {% if church_info.social.facebook %}
             <li>
                 <i class="fab fa-facebook" aria-hidden="true"></i>
                 <div><h3>Facebook</h3><p>Updates and church news.</p></div>
-                <a href="https://facebook.com" class="text-link" target="_blank" rel="noopener noreferrer">Follow us</a>
+                <a href="{{ church_info.social.facebook }}" class="text-link" target="_blank" rel="noopener noreferrer">Follow us</a>
             </li>
+            {% endif %}
+            {% if church_info.social.youtube %}
             <li>
                 <i class="fab fa-youtube" aria-hidden="true"></i>
                 <div><h3>YouTube</h3><p>Sermons and service videos.</p></div>
-                <a href="https://youtube.com" class="text-link" target="_blank" rel="noopener noreferrer">Subscribe</a>
+                <a href="{{ church_info.social.youtube }}" class="text-link" target="_blank" rel="noopener noreferrer">Subscribe</a>
             </li>
+            {% endif %}
+            {% if church_info.email %}
+            <li>
+                <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                <div><h3>Email</h3><p>Write to the church office.</p></div>
+                <a href="mailto:{{ church_info.email }}" class="text-link">Email us</a>
+            </li>
+            {% endif %}
         </ul>
     </div>
 </section>

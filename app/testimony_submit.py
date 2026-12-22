@@ -12,7 +12,7 @@ app/routes.py.
 
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import redirect, url_for, flash, current_app
 from flask_login import current_user
@@ -27,6 +27,7 @@ from app.decorators import member_required
 from app.models import Member, Testimony
 from app.routes import main_bp
 from app.utils import sanitize_text, is_valid_photo_file
+from app.media import optimise_new_image
 
 PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp']
 PHOTO_MAX_BYTES = 3 * 1024 * 1024
@@ -69,7 +70,8 @@ def save_testimony_photo(file_storage):
     dest_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], PHOTO_SUBDIR)
     os.makedirs(dest_dir, exist_ok=True)
     file_storage.save(os.path.join(dest_dir, stored_name))
-    return f"uploads/{PHOTO_SUBDIR}/{stored_name}"
+    return optimise_new_image(os.path.join(dest_dir, stored_name),
+                              f"uploads/{PHOTO_SUBDIR}/{stored_name}")
 
 
 def remove_testimony_photo(relative_path):
@@ -78,7 +80,8 @@ def remove_testimony_photo(relative_path):
     if not relative_path or not relative_path.startswith(f'uploads/{PHOTO_SUBDIR}/'):
         return
     photos_dir = os.path.realpath(os.path.join(current_app.config['UPLOAD_FOLDER'], PHOTO_SUBDIR))
-    target = os.path.realpath(os.path.join(current_app.static_folder, relative_path))
+    target = os.path.realpath(os.path.join(current_app.config['UPLOAD_FOLDER'],
+                                           relative_path[len('uploads/'):]))
     if os.path.dirname(target) != photos_dir:
         return
     try:
@@ -121,9 +124,9 @@ def testimony_submit():
         flash(f'Keep it between {TESTIMONY_MIN_CHARS} and {TESTIMONY_MAX_CHARS} characters.', 'danger')
         return redirect(url_for('main.blog_testimonies') + '#share')
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     db.session.add(Testimony(
-        name=sanitize_text(current_user.full_name)[:255] or 'Church member',
+        name=sanitize_text(current_user.full_name, single_line=True, max_length=255) or 'Church member',
         testimony=text,
         image_filename=image_filename,
         status='pending',

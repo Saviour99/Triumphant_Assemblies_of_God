@@ -3,6 +3,8 @@ Transactional email tests (app/email_utils.py + app/resend_client.py).
 Self-contained SQLite app; every HTTP call is mocked — no network.
 """
 import logging
+import threading
+import time
 from unittest import mock
 
 import pytest
@@ -212,9 +214,16 @@ def test_reset_generic_message_even_when_resend_fails(resend_on, path, email):
     assert GENERIC in r.data
 
 
+def test_no_reset_link_in_logs_even_in_debug_testing(mail_app, caplog):
+    caplog.set_level(logging.DEBUG)
+    mail_app.test_client().post('/members/forgot-password',
+                                data={'email': 'ama@church.example.org'})
+    assert 'reset-password/' not in caplog.text  # testing never logs bodies
+
+
 def test_no_reset_link_in_logs_when_not_debug(mail_app, caplog):
     caplog.set_level(logging.DEBUG)
-    assert not mail_app.debug
+    mail_app.debug = False  # TestingConfig runs with DEBUG on; emulate production
     r = mail_app.test_client().post('/members/forgot-password',
                                     data={'email': 'ama@church.example.org'},
                                     follow_redirects=True)
@@ -225,17 +234,56 @@ def test_no_reset_link_in_logs_when_not_debug(mail_app, caplog):
 
 # ------------------------------------------------------------ notifications
 
-def test_contact_form_notifies_and_survives_email_failure(resend_on):
+def _join_notify_threads(timeout=5):
+    for t in threading.enumerate():
+        if t.name == 'notify-church':
+            t.join(timeout)
+
+
+def test_contact_form_returns_without_waiting_on_slow_send(resend_on):
     resend_on.config['MAIL_NOTIFY_TO'] = 'office@church.example.org'
+    release = threading.Event()
+
+    def slow(*a, **kw):
+        release.wait(5)
+        raise requests.Timeout('t')
+
     body = {'name': 'Kofi', 'email': 'kofi@church.example.org', 'phone': '',
             'subject': 'Hello', 'message': 'A message to the church office.'}
     with mock.patch('app.routes.validate_email', return_value=True), \
-            mock.patch('requests.request', side_effect=requests.Timeout('t')) as req:
+            mock.patch('requests.request', side_effect=slow) as req:
+        start = time.monotonic()
         r = resend_on.test_client().post('/api/contact-form', json=body)
+        elapsed = time.monotonic() - start
+        release.set()
+        _join_notify_threads()
     assert r.status_code == 201
+    assert elapsed < 2  # the send was still blocked when the response came back
+    assert req.call_count == 1  # background alerts: single attempt, no retry
+    assert req.call_args.kwargs['timeout'] == 5
     payload = req.call_args.kwargs['json']
     assert payload['to'] == ['office@church.example.org']
     assert payload['reply_to'] == 'kofi@church.example.org'
+    assert 'A message to the church office.' in payload['text']
+
+
+def test_prayer_alert_contains_no_private_details(resend_on):
+    resend_on.config['MAIL_NOTIFY_TO'] = 'office@church.example.org'
+    body = {'name': 'Esi Owusu', 'email': 'esi@church.example.org', 'topic': 'Health',
+            'message': 'Please pray for my recovery from surgery.'}
+    with mock.patch('app.routes.validate_email', return_value=True), \
+            mock.patch('requests.request', return_value=_resp(200, {'id': 'e'})) as req:
+        r = resend_on.test_client().post('/api/prayer-request', json=body)
+        _join_notify_threads()
+    assert r.status_code == 201
+    payload = req.call_args.kwargs['json']
+    blob = payload['subject'] + payload['text'] + payload['html']
+    for private in ('Please pray for my recovery', 'Esi', 'Owusu', 'esi@church.example.org', 'Health'):
+        assert private not in blob
+    assert 'reply_to' not in payload
+    assert 'A new prayer request was received' in payload['text']
+    assert f'{SITE}/admin/prayer-requests' in payload['text']
+    assert 'UTC' in payload['text']
 
 
 def test_prayer_request_no_notify_when_unset(resend_on):
@@ -244,6 +292,7 @@ def test_prayer_request_no_notify_when_unset(resend_on):
     with mock.patch('app.routes.validate_email', return_value=True), \
             mock.patch('requests.request') as req:
         r = resend_on.test_client().post('/api/prayer-request', json=body)
+        _join_notify_threads()
     assert r.status_code == 201
     req.assert_not_called()
 

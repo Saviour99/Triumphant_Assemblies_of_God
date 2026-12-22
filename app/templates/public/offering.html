@@ -3,7 +3,7 @@
 
 {% block title %}Giving - Triumphant Assemblies of God (TAG){% endblock %}
 {% block page_banner_image %}img/pages/giving.jpg{% endblock %}
-{% block meta_description %}Give securely online to Triumphant Assemblies of God — tithes, offerings, and missions support via Paystack.{% endblock %}
+{% block meta_description %}Give securely online to Triumphant Assemblies of God. Pay tithes, offerings, and missions support through Paystack.{% endblock %}
 
 {% block content %}
 
@@ -32,12 +32,17 @@
                         <dt>Missions</dt><dd>Outreach and mission work beyond our walls.</dd>
                         <dt>Building Fund</dt><dd>The care and development of our place of worship.</dd>
                     </dl>
-                    <p class="giving-aside-note">Questions about a gift? Call <a href="tel:{{ church_info.phone|replace(' ', '') }}">{{ church_info.phone }}</a>.</p>
+                    {% if church_info.giving_note_lines %}
+                    <h3 class="giving-aside-sub">Other ways to give</h3>
+                    <p class="giving-aside-note">{% for line in church_info.giving_note_lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+                    {% endif %}
+                    <p class="giving-aside-note">Questions about a gift? Call <a href="tel:{{ church_info.phone_tel }}">{{ church_info.phone }}</a>.</p>
                 </aside>
             </div>
             <div class="col-lg-8 order-1 order-lg-1">
                 <div class="giving-card">
                     <h2 class="display-heading giving-title">Your gift</h2>
+                    {% if giving_enabled %}
                     <div id="givingAlert"></div>
                     <form id="givingForm" data-paystack-key="{{ paystack_public_key }}" data-thank-you-url="{{ url_for('main.giving_thank_you') }}">
                         <div class="row">
@@ -93,13 +98,19 @@
 
                         <button type="submit" class="btn-primary-gold w-100 justify-content-center">Give now</button>
                     </form>
+                    {% else %}
+                    <div class="giving-setup-note" role="status">
+                        <p class="mb-2"><i class="fas fa-screwdriver-wrench" aria-hidden="true"></i> <strong>Online giving is being set up.</strong></p>
+                        <p class="mb-0">Thank you for your generosity. While we finish setting up secure online payments, you can still give in person during service{% if church_info.giving_note %} or using the details on this page{% endif %}. Please check back soon.</p>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<script src="https://js.paystack.co/v1/inline.js"></script>
+{% if giving_enabled %}<script src="https://js.paystack.co/v1/inline.js"></script>{% endif %}
 <!-- The giving flow (Paystack popup, verify, redirect to the receipt page) lives in static/js/main.js: initializeGivingForm(). -->
 
 {% endblock %}

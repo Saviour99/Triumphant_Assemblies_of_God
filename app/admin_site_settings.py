@@ -8,8 +8,6 @@ imported at the bottom of app/admin.py. Storage/caching lives in
 app/site_settings.py.
 """
 
-import re
-
 from flask import render_template, redirect, url_for, flash, request
 from flask_login import current_user
 from flask_wtf import FlaskForm
@@ -20,24 +18,16 @@ from app.admin import admin_bp
 from app.decorators import roles_required
 from app.models import SiteSettingsLog
 from app import site_settings as ss
+from app.utils import sanitize_text
 
 SETTINGS_ROLES = ('developer', 'pastor')
 
-_TAG_RE = re.compile(r'<[^>]*>')
-_CTRL_RE = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
-
-
 def _clean(value, multiline=False):
-    """Trim, drop HTML tags and control characters. (Not app.utils.sanitize_text:
-    that strips & + ( ) ' which real phone numbers, URLs and text need.
-    Output is autoescaped on render regardless.)"""
-    if value is None:
-        return ''
-    value = _CTRL_RE.sub('', _TAG_RE.sub('', str(value)))
-    if multiline:
-        lines = [ln.strip() for ln in value.replace('\r\n', '\n').replace('\r', '\n').split('\n')]
-        return '\n'.join(lines).strip()
-    return ' '.join(value.split())
+    """Trim, drop HTML tags and control characters; single-line fields also
+    collapse internal whitespace. Shares app.utils.sanitize_text with every
+    other form so punctuation (& + ( ) ' ") is kept the same way everywhere.
+    Output is autoescaped on render regardless."""
+    return sanitize_text(value, single_line=not multiline)
 
 
 def _phone_check(form, field):
@@ -79,6 +69,8 @@ class SiteSettingsForm(FlaskForm):
     name = StringField('Church name', validators=[DataRequired(), _len('name')])
     tagline = StringField('Tagline', validators=[Optional(), _len('tagline')])
     footer_about = TextAreaField('Footer about text', validators=[Optional(), _len('footer_about')])
+    founded_year = StringField('Founded year', validators=[
+        Optional(), Regexp(r'^(1[89]\d\d|20\d\d)$', message='Enter a four-digit year, e.g. 1994.')])
 
     address = StringField('Address', validators=[DataRequired(), _len('address')])
     digital_address = StringField('Digital address (GhanaPost GPS)',
@@ -103,6 +95,14 @@ class SiteSettingsForm(FlaskForm):
     social_x = StringField('X (Twitter)', validators=[Optional(), _len('social_x'), _social_check('x')])
     social_whatsapp_channel = StringField('WhatsApp channel', validators=[Optional(), _len('social_whatsapp_channel'),
                                                                           _social_check('whatsapp_channel')])
+
+    leader_email_pastor = StringField('Senior Pastor', validators=[Optional(), Email(), _len('leader_email_pastor')])
+    leader_email_deacon_hospitality = StringField('Deacon of Hospitality & Church Secretary', validators=[
+        Optional(), Email(), _len('leader_email_deacon_hospitality')])
+    leader_email_deacon_youth = StringField('Youth Ministry Liaison', validators=[
+        Optional(), Email(), _len('leader_email_deacon_youth')])
+    leader_email_deaconess = StringField("Deaconess & Women's Ministry Liaison", validators=[
+        Optional(), Email(), _len('leader_email_deaconess')])
 
 
 _MULTILINE = {'office_hours', 'giving_note', 'footer_about'}

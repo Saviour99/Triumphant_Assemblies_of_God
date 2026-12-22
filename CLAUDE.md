@@ -89,6 +89,13 @@ Overview — `dashboard`, `giving`, `live_stream`; People — `members`,
   "role default"**: a legacy `admin` row with NULL keeps full access to all
   sections (what it had before permissions existed) until the developer
   saves its access once.
+- **Always-granted sections** (`ALWAYS_GRANTED_SECTIONS` in
+  `app/models.py`, currently just `gallery`) sit outside the grantable
+  grid: `Admin.permission_list` appends them for **every** admin account,
+  whatever its role or stored list, so `can('gallery')` and
+  `@permission_required('gallery')` pass for admin, developer and pastor
+  alike (owner rule: all roles manage the Gallery). They are never
+  rendered as checkboxes, and `set_permissions()` cannot remove them.
 - `Admin.can(key)` / `Admin.permission_list` are the single source of
   truth; templates use `current_user.can('members')`.
 - Enforcement is server-side: every section route uses
@@ -128,10 +135,61 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
   `config.py`, enforced in `app/__init__.py`'s `before_request` hook) than
   the general 7-day member session.
 - Password reset (`app/admin.py`, `app/auth.py`): `itsdangerous`
-  time-limited tokens (1hr) + `app/email_utils.py::send_email()`. No SMTP
-  is configured for this project yet — by default the reset link is
-  logged (and flashed in debug mode) instead of emailed. Set `SMTP_HOST`
-  in `.env` to send real email; no code changes needed.
+  time-limited, single-use tokens (30 min, `RESET_TOKEN_MAX_AGE`) +
+  `app/email_utils.py::send_password_reset()` (branded HTML + text,
+  `app/templates/email/transactional.html`, links built from `SITE_URL`).
+  The response is always the same generic flash — never branch on
+  whether the email sent.
+- Transactional email (`app/email_utils.py::send_email()`): provider
+  chosen per send — `RESEND_API_KEY` set → Resend (via
+  `app/resend_client.py`, the single shared Resend HTTP client: plain
+  `requests`, Idempotency-Key, one retry on 429/5xx, `ResendError`);
+  else `SMTP_HOST` → smtplib; else not sent (recipient/subject logged;
+  body printed to console only in debug, never in testing/production,
+  never flashed). `MAIL_FROM` must be on a Resend-verified domain;
+  `MAIL_REPLY_TO` optional; `MAIL_NOTIFY_TO` (optional) gets an alert for
+  each contact message / prayer request / new website member registration
+  (`app/auth.py::_notify_new_member`: name, member ID if set, email, phone,
+  link to the admin member profile) / completed donation
+  (`app/routes.py::_notify_donation_completed`, called only when
+  `_set_donation_status_once(..., 'completed')` returned True, so verify +
+  webhook send exactly one alert) (`notify_church()`: rendered in
+  the request, sent from a daemon thread — one attempt, 5s timeout, never
+  raises or delays the form). Prayer alerts carry no name/contact/topic/
+  text — only a timestamp + link to `/admin/prayer-requests`.
+  Keys are read at call time via `app/integrations.py::get_integration`
+  (admin-saved > config/env).
+- Integrations (`/admin/integrations`, `app/admin_integrations.py`,
+  **`@developer_required`**): grouped sections, each with a status badge.
+  Payments: `PAYSTACK_SECRET_KEY` (`sk_test_`/`sk_live_`, secret) +
+  `PAYSTACK_PUBLIC_KEY` (`pk_test_`/`pk_live_`), Test/Live mode badge from
+  the prefix, mismatch warning, "Test connection" (GET `/bank?currency=GHS`
+  via `app/paystack_client.py`). Email: `RESEND_API_KEY`,
+  `RESEND_AUDIENCE_ID`, `MAIL_FROM`, `MAIL_REPLY_TO`, `MAIL_NOTIFY_TO`.
+  Registration: `VYNFY_API_KEY` (secret) + `VYNFY_BASE_URL` (optional
+  https override; default `https://sms.vynfy.com`), used by
+  `app/vynfy_client.py`. Vynfy (vynfy.com) is a Ghanaian SMS/OTP provider,
+  so "registration integration" = OTP phone verification of a new member.
+  Only the paths Vynfy publishes are coded, as named constants
+  (`X-API-Key` header, `POST /api/v1/send`, `POST /otp/v1/generate`);
+  the OTP **verify** path is unpublished, so `OTP_VERIFY_PATH` is None and
+  `verify_registration()` raises `VynfyError` rather than guess an
+  endpoint. Nothing is wired into `auth.register` yet (registration fields
+  pending) and `is_enabled()` is False until a key is saved, so an
+  unconfigured install never makes a Vynfy call. The full API reference is
+  behind a Vynfy login — see the module docstring's OWNER TODO. Stored in `integration_settings`, every value
+  Fernet-encrypted (key = `INTEGRATIONS_ENCRYPTION_KEY`, else HKDF-SHA256
+  of `SECRET_KEY`); rotating either makes saved values undecryptable →
+  treated as unset (falls back to .env) and shown as "Needs re-entering".
+  Any module needing one of these keys must read it with
+  `get_integration(key, default)` — never `current_app.config`/`os.environ`
+  directly, never the table. It never raises (missing table → env, logged
+  once); only ciphertext is cached (Flask-Caching, 60s, invalidated on
+  save). Secrets are masked (`re_••••1234`, `sk_test_••••1234`), never rendered/logged/flashed;
+  page is `Cache-Control: no-store`; POSTs are CSRF'd + rate-limited;
+  changes (key name/action/who/when, never values) audit to
+  `integration_setting_logs`. Tests: `tests/test_integrations.py`,
+  `tests/test_integrations_paystack.py`.
 
 ## Blueprints
 
@@ -168,6 +226,12 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
       clean flash message, not a 500.
 - [x] Paystack giving: `Giving` extended in place (`paystack_reference`
       has a DB `UNIQUE` constraint, `status`, `member_id`).
+      Keys: every Paystack use (`/giving` page `data-paystack-key`,
+      `/api/giving/init`, verify, webhook HMAC) reads them at call time
+      through `app/paystack_client.py` (`get_integration`, dashboard >
+      .env), so a key saved in Admin > Integrations applies on the next
+      request. Without both keys `/giving` shows "Online giving is being
+      set up" and `/api/giving/init` returns 503.
       `/api/giving/init` creates the pending row. Two independent paths
       can mark it `completed`, and both go through
       `app/routes.py::_set_donation_status_once` (a single conditional
@@ -180,31 +244,111 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
         fallback for when the browser doesn't call verify (closed tab,
         dropped network). Trusts the payload only after checking the
         `X-Paystack-Signature` header (HMAC-SHA512 over the raw body with
-        `PAYSTACK_SECRET_KEY`); exempted from CSRF (no session on a
+        the current `PAYSTACK_SECRET_KEY`, read via `get_integration` on
+        every call); exempted from CSRF (no session on a
         server-to-server call — the signature is the auth) and from
         rate-limiting (exempted via `@limiter.exempt`, since it's Paystack
         calling in, not a public user). To use this in production, add
         `https://<your-domain>/api/paystack/webhook` as the webhook URL
-        in the Paystack dashboard.
+        in the Paystack dashboard (the URL is also shown on Admin >
+        Integrations). Use the same mode (test/live) for the webhook as
+        for the saved secret key.
 - [x] Contact page map (keyless Google Maps embed, real address — no
       invented coordinates) + "Get Directions" via `navigator.geolocation`
-- [x] Newsletter via Mailchimp (`app/admin_newsletter.py` routes on
-      `admin_bp`, `app/mailchimp.py` Marketing API v3 client via
-      `requests`, `app/newsletter_render.py` + `templates/email/
-      newsletter.html`). Admin writes plain text (escaped, then blank
-      line = paragraph, "- " = bullet, bare URLs linked, `**bold**`);
-      it's rendered into the branded email with live preview, saved as a
-      `newsletter_campaigns` draft, test-sent to the writer, then sent to
-      the whole audience after a confirm page. Send first syncs local
-      `newsletter_subscribers` (batch, `update_existing: false` so
-      Mailchimp unsubscribes stick), reply-to = the sending admin's email
-      (free-mail → `MAILCHIMP_REPLY_TO` fallback). Double-send guard:
-      conditional `UPDATE ... WHERE status IN ('draft','failed')` →
-      `sending`, same pattern as `_set_donation_status_once`. Env:
-      `MAILCHIMP_API_KEY`, `MAILCHIMP_AUDIENCE_ID`, `SITE_URL` required;
-      `MAILCHIMP_SERVER_PREFIX`/`_FROM_NAME`/`_REPLY_TO` optional —
-      without them drafting/preview still works, sending is disabled.
+- [x] Newsletter via Resend Broadcasts (`app/admin_newsletter.py` routes
+      on `admin_bp`; `app/newsletter_resend.py` = contacts/broadcasts calls
+      over the shared `app/resend_client.py`; `app/newsletter_render.py` +
+      `templates/email/newsletter.html`). Admin writes plain text (escaped,
+      then blank line = paragraph, "- " = bullet, bare http(s) URLs
+      linked, `**bold**`); rendered into the branded email with live
+      preview, saved as a `newsletter_campaigns` draft, test-sent to the
+      writer (POST /emails), then sent after a confirm page. Send first
+      syncs `newsletter_subscribers` into the segment without ever
+      re-subscribing opted-out contacts (existing contacts are only added
+      to the segment, never re-created), then creates + sends the
+      broadcast (unsubscribe link = `{{{RESEND_UNSUBSCRIBE_URL}}}`, passed
+      into the template as a value). Reply-to = the sending admin's email.
+      Double-send guard: conditional `UPDATE ... WHERE status IN
+      ('draft','failed')` → `sending` (pattern of
+      `_set_donation_status_once`) + Idempotency-Key on the send; a send
+      stuck >15 min can be reset ("Mark as not sent") after checking the
+      broadcast status. Settings: `RESEND_API_KEY` (Full access),
+      `RESEND_AUDIENCE_ID`, `MAIL_FROM` (Integrations page or env),
+      `SITE_URL` (env) — without them drafting/preview still works,
+      sending is disabled. `mailchimp_campaign_id` column is a legacy
+      leftover, unused.
 - [x] CSRF on every POST route/form; parameterized queries via the ORM
+- [x] Site settings (`/admin/site-settings`, `app/admin_site_settings.py`
+      + `app/site_settings.py`): phone(s), WhatsApp, email, address,
+      digital address, maps search text, service times (structured rows),
+      office hours, social links (per-platform host check), giving
+      bank/MoMo note, footer about, tagline, founded year, leader emails.
+      **Only roles developer + pastor** (`@roles_required`), never a
+      grantable section for 'admin'. Key/value table `site_settings` +
+      audit table `site_settings_logs`. Templates read `church_info`
+      (context processor, cached via Flask-Caching, cleared on save;
+      `site_settings` is an alias). Missing keys / DB errors fall back to
+      `site_settings.DEFAULTS` — **don't hardcode phone/email/times/social
+      URLs in templates; add a setting instead.** Routes no longer pass
+      `CHURCH_INFO` (legacy dict in `routes.py`, unused).
+- [x] Gallery (`app/admin_gallery.py` on `admin_bp`, public
+      `main.gallery` in `app/routes.py`): tables `gallery_photos` /
+      `gallery_videos`. Section key `gallery` is **always granted to every
+      admin account** (`ALWAYS_GRANTED_SECTIONS`, see Per-section
+      permissions) — all three roles add and delete, still enforced by
+      `@permission_required('gallery')`. Admin `/admin/gallery/photos`
+      (multi-file upload, up to 20 at a time, magic-byte JPEG/PNG/WebP,
+      8 MB each, caption/album/date per batch, edit, single-row delete
+      that also removes the file) and `/admin/gallery/videos` (YouTube
+      link validated with `is_youtube_url` + `youtube_embed_url`, or an
+      MP4/WebM upload ≤15 MB inside the 16 MB `MAX_CONTENT_LENGTH` — not
+      raised; longer videos go on YouTube — optional poster, background
+      compression via `media.schedule_compression`). Images go through
+      `media.process_uploaded_image`. A 413 under `/admin/gallery/` is
+      flashed back to the page instead of the JSON error. Public
+      `/gallery` shows only `is_published` rows: album filter chips,
+      uniform 4:3 grid, accessible lightbox (`static/js/gallery.js`:
+      focus trap, Esc, arrows, caption/alt), click-to-load YouTube facade
+      (thumbnails from `i.ytimg.com`, allowed by the `img-src https:`
+      CSP) or `<video controls preload="none" poster>`, empty states,
+      paging per section; listed in `sitemap.xml`. Tests:
+      `tests/test_gallery.py`.
+
+## Media compression (`app/media.py`)
+
+Pillow (images) + ffmpeg from the `imageio-ffmpeg` wheel (static binary,
+no apt/brew; system `ffmpeg` on PATH is the fallback; neither → audio/video
+skipped with a warning). ffprobe is never needed.
+- Images: EXIF orientation applied, **all metadata stripped** (EXIF/GPS/
+  XMP), downscaled to `MEDIA_IMAGE_MAX_PX` (1920) / avatars
+  `MEDIA_AVATAR_MAX_PX` (512), never upscaled; JPEG q82 progressive, PNG
+  optimize (transparency kept), WebP q80; animated GIFs left alone;
+  decompression bombs (>40 MP) rejected. Replaced only if smaller (a file
+  carrying EXIF/GPS is always replaced — privacy).
+- Audio: MP3 → `MEDIA_AUDIO_BITRATE` (96k), mono stays mono, skipped if
+  already ≤ ~106 kb/s. Video: H.264 CRF `MEDIA_VIDEO_CRF` (28), ≤1280 px
+  wide, yuv420p, AAC 96k / `-an`, faststart, container metadata removed.
+  Both need a duration sanity check (±1%) before replacing. Handled
+  extensions: `.mp3` / `.mp4 .m4v .mov` — a `.webm` gallery upload is left
+  as uploaded (re-encoding it would change format and filename).
+- Every swap is temp-file-in-same-dir + `os.replace` (atomic). PDFs never.
+- **Upload hooks (call these from any new upload path)**, always AFTER
+  the existing validation + save:
+  - `media.process_uploaded_image(abs_path, kind='photo'|'avatar')` →
+    returns the stored absolute path (a large opaque PNG photo may come
+    back as `.jpg` — store the returned basename). Synchronous, never raises.
+  - `media.schedule_compression(abs_path)` → audio/video on a single
+    background worker; the original is served until replaced.
+  - (`optimise_new_image(abs, rel, max_px)` is the rel-path variant used by
+    the existing avatar/testimony/event/e-book-thumbnail helpers.)
+  - `MEDIA_COMPRESS_ENABLED` (default on; `False` in TestingConfig).
+- Existing files: `flask media compress [--dry-run] [--only images|audio|video]
+  [--path DIR ...] [--backup-dir DIR] [--no-backup]` walks static/img,
+  uploads, audio, video. Originals backed up to `instance/media_originals/`
+  (git-ignored, must be outside static/) with `manifest.json`
+  (size+mtime+sha256) so re-runs skip; replaces only on ≥5% savings
+  (hero.mp4 ≥10%); favicons and logos/icons <50 KB skipped. Tests:
+  `tests/test_media.py`.
 
 ## Location
 

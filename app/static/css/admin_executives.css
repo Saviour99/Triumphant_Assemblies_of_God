@@ -1,0 +1,30 @@
+/* Admin executives list + form. Uses admin.css tokens and the shared
+   .media-frame classes (admin.css); only sizes and the monogram live here. */
+
+.ex-admin-table td { vertical-align: middle; }
+.ex-admin-who { display: flex; gap: 12px; align-items: center; min-width: 220px; }
+.ex-admin-who .cell-sub { display: block; }
+
+/* 4:5 portrait thumbnail, same crop as the public About page card. */
+.ex-admin-photo { width: 48px; --mf-ratio: 4 / 5; }
+.ex-admin-photo:focus-visible { outline: 2px solid var(--royal-blue); outline-offset: 2px; }
+
+/* Initials fallback; display is controlled by .media-frame.is-empty. */
+.ex-admin-mono {
+    background: var(--royal-blue);
+    color: var(--gold);
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.ex-admin-order { display: flex; gap: 6px; align-items: center; }
+.ex-admin-order-num { min-width: 2ch; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ex-admin-order form { margin: 0; }
+.ex-admin-order .btn { padding: 2px 8px; line-height: 1.2; }
+
+.ex-admin-actions .row-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+.ex-admin-current { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
+.ex-admin-current .preview-frame { width: 112px; --mf-ratio: 4 / 5; }
+.ex-admin-current .ex-admin-mono { font-size: 2rem; }

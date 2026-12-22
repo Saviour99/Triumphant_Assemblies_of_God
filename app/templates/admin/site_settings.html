@@ -1,0 +1,200 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}Site settings - Admin{% endblock %}
+{% block page_title %}Site settings{% endblock %}
+
+{% block page_intro %}Contact details, service times and links shown across the public website. Only the developer and pastor can change these.{% endblock %}
+
+{% block content %}
+<form method="POST" novalidate class="panel panel-narrow" id="siteSettingsForm">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Church</h2>
+            <p class="form-section-text">Name and short descriptions used in the header, footer and search results.</p>
+        </div>
+        <div>
+            {{ field(form.name) }}
+            <div class="form-grid-2">
+                {{ field(form.tagline, optional=True) }}
+                {{ field(form.founded_year, optional=True, inputmode='numeric', placeholder='e.g. 1994') }}
+            </div>
+            {{ field(form.footer_about, optional=True, rows=3, help='Short paragraph under the logo in the site footer.') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Location</h2>
+            <p class="form-section-text">Shown in the footer, on the Contact page and on giving receipts.</p>
+        </div>
+        <div>
+            {{ field(form.address) }}
+            <div class="form-grid-2">
+                {{ field(form.digital_address, optional=True, placeholder='e.g. GA-570-0529') }}
+                {{ field(form.maps_query, help='What the Contact page map and "Get directions" search for.') }}
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Contact</h2>
+            <p class="form-section-text">Ghana numbers can be written 050 111 6130 or +233 50 111 6130; call and WhatsApp links are built from them.</p>
+        </div>
+        <div>
+            <div class="form-grid-2">
+                {{ field(form.phone, type='tel', autocomplete='off') }}
+                {{ field(form.phone_alt, optional=True, type='tel', autocomplete='off') }}
+            </div>
+            <div class="form-grid-2">
+                {{ field(form.whatsapp, optional=True, type='tel', autocomplete='off', help='Used for the floating WhatsApp button.') }}
+                {{ field(form.email, type='email', autocomplete='off') }}
+            </div>
+            {{ field(form.office_hours, optional=True, rows=3, help='One line per row, e.g. "Saturday: 10:00 AM – 2:00 PM".') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Service times</h2>
+            <p class="form-section-text">Listed in the footer, on the home page and on the Contact page, in the order given here. Times are 24-hour (19:00 = 7:00 PM).</p>
+        </div>
+        <div>
+            {% if form.service_times.errors and form.service_times.errors is string %}<div class="invalid-feedback d-block mb-2">{{ form.service_times.errors }}</div>{% endif %}
+            <div id="serviceRows" data-max="{{ max_rows }}">
+                {% for entry in form.service_times %}
+                {% set sf = entry.form %}
+                <fieldset class="service-row" style="border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px;">
+                    <legend class="visually-hidden">Service {{ loop.index }}</legend>
+                    <div class="form-grid-2">
+                        {{ field(entry.day, cls='form-select') }}
+                        {{ field(entry['name'], placeholder='e.g. Sunday Worship') }}
+                    </div>
+                    <div class="form-grid-2">
+                        {{ field(entry.start, type='time') }}
+                        {{ field(entry.end, optional=True, type='time') }}
+                    </div>
+                    {{ field(entry.note, optional=True, placeholder='e.g. Men\'s Ministry meets after') }}
+                    <button type="button" class="btn btn-admin-danger btn-sm" data-remove-row><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove</button>
+                </fieldset>
+                {% endfor %}
+            </div>
+            <button type="button" class="btn btn-admin-quiet btn-sm" id="addServiceRow"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add a service</button>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Giving</h2>
+            <p class="form-section-text">Optional bank or Mobile Money details shown beside the online giving form. Leave blank to hide.</p>
+        </div>
+        <div>
+            {{ field(form.giving_note, optional=True, rows=4, placeholder='e.g. MTN MoMo: 024 000 0000 (Triumphant AG)') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Social media</h2>
+            <p class="form-section-text">Full links to the church's own pages (https://...). Icons only appear for platforms filled in here.</p>
+        </div>
+        <div>
+            <div class="form-grid-2">
+                {{ field(form.social_facebook, optional=True, type='url', placeholder='https://www.facebook.com/...') }}
+                {{ field(form.social_instagram, optional=True, type='url', placeholder='https://www.instagram.com/...') }}
+            </div>
+            <div class="form-grid-2">
+                {{ field(form.social_youtube, optional=True, type='url', placeholder='https://www.youtube.com/@...') }}
+                {{ field(form.social_tiktok, optional=True, type='url', placeholder='https://www.tiktok.com/@...') }}
+            </div>
+            <div class="form-grid-2">
+                {{ field(form.social_x, optional=True, type='url', placeholder='https://x.com/...') }}
+                {{ field(form.social_whatsapp_channel, optional=True, type='url', placeholder='https://whatsapp.com/channel/...') }}
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Leadership emails</h2>
+            <p class="form-section-text">"Send a message" buttons on the About page. Leave blank to hide a leader's button.</p>
+        </div>
+        <div>
+            <div class="form-grid-2">
+                {{ field(form.leader_email_pastor, optional=True, type='email') }}
+                {{ field(form.leader_email_deacon_hospitality, optional=True, type='email') }}
+            </div>
+            <div class="form-grid-2">
+                {{ field(form.leader_email_deacon_youth, optional=True, type='email') }}
+                {{ field(form.leader_email_deaconess, optional=True, type='email') }}
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">Save site settings</button>
+        <a href="{{ url_for('main.index') }}" class="btn btn-admin-quiet" target="_blank" rel="noopener">View public site</a>
+    </div>
+</form>
+
+{# Blank row cloned by "Add a service"; __i__ is replaced with the next index. #}
+<template id="serviceRowTemplate">
+    <fieldset class="service-row" style="border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px;">
+        <legend class="visually-hidden">New service</legend>
+        <div class="form-grid-2">
+            <div class="field">
+                <label class="form-label" for="service_times-__i__-day">Day</label>
+                <select class="form-select" id="service_times-__i__-day" name="service_times-__i__-day">
+                    {% for d in days %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label class="form-label" for="service_times-__i__-name">Service</label>
+                <input class="form-control" id="service_times-__i__-name" name="service_times-__i__-name" type="text" maxlength="80" placeholder="e.g. Sunday Worship">
+            </div>
+        </div>
+        <div class="form-grid-2">
+            <div class="field">
+                <label class="form-label" for="service_times-__i__-start">Starts</label>
+                <input class="form-control" id="service_times-__i__-start" name="service_times-__i__-start" type="time">
+            </div>
+            <div class="field">
+                <label class="form-label" for="service_times-__i__-end">Ends <span class="field-optional">optional</span></label>
+                <input class="form-control" id="service_times-__i__-end" name="service_times-__i__-end" type="time">
+            </div>
+        </div>
+        <div class="field">
+            <label class="form-label" for="service_times-__i__-note">Note <span class="field-optional">optional</span></label>
+            <input class="form-control" id="service_times-__i__-note" name="service_times-__i__-note" type="text" maxlength="120">
+        </div>
+        <button type="button" class="btn btn-admin-danger btn-sm" data-remove-row><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove</button>
+    </fieldset>
+</template>
+
+{# ---- Change history ---- #}
+<section class="panel panel-narrow panel-table mt-4">
+    <div class="panel-head">
+        <h2 class="panel-title">Recent changes<span class="panel-sub">Who changed the site information, and which fields</span></h2>
+    </div>
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">When (UTC)</th><th scope="col">Changed by</th><th scope="col">Fields</th></tr></thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="nowrap tabular">{{ log.changed_at.strftime('%d %b %Y, %H:%M') if log.changed_at else '–' }}</td>
+                    <td class="nowrap">{{ log.admin.username if log.admin else '–' }}</td>
+                    <td>{{ log.changed_fields or '–' }}</td>
+                </tr>
+                {% else %}
+                <tr class="empty-row"><td colspan="3"><div class="empty-state"><p class="empty-title">No changes yet. The site is showing its original details.</p></div></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}<script src="{{ url_for('static', filename='js/admin_site_settings.js') }}"></script>{% endblock %}

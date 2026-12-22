@@ -1,0 +1,83 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import status_pill %}
+{% block title %}Import Preview - Admin{% endblock %}
+{% block page_title %}Check the import{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.member_import') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Upload a different file</a>{% endblock %}
+{% block page_actions %}
+    {% if counts.duplicate or counts.invalid %}
+    <a href="{{ url_for('admin.member_import_skipped_csv', token=token) }}" class="btn btn-admin-quiet" download><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rows that will be skipped</a>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="kpi-strip" aria-label="Import summary">
+    <div class="kpi kpi-primary"><span class="kpi-label"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Will be added</span><span class="kpi-value">{{ '{:,}'.format(counts.add) }}</span></div>
+    <div class="kpi"><span class="kpi-label"><i class="fa-solid fa-clone" aria-hidden="true"></i> Duplicates (skipped)</span><span class="kpi-value">{{ '{:,}'.format(counts.duplicate) }}</span></div>
+    <div class="kpi"><span class="kpi-label"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Invalid (skipped)</span><span class="kpi-value">{{ '{:,}'.format(counts.invalid) }}</span></div>
+</section>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <section class="panel">
+            <div class="panel-head"><h2 class="panel-title">Columns<span class="panel-sub">{{ preview.filename }}</span></h2></div>
+            <dl class="detail-list">
+                {% for c in preview.columns %}
+                <div><dt>{{ c.header }}</dt><dd>{% if c.attr %}{{ c.label }}{% else %}<span class="cell-muted">Ignored</span>{% endif %}</dd></div>
+                {% endfor %}
+            </dl>
+            {% if preview.ignored %}
+            <p class="form-text mt-3">Ignored columns are not stored: {{ preview.ignored | join(', ') }}.</p>
+            {% endif %}
+        </section>
+
+        <form method="POST" action="{{ url_for('admin.member_import_confirm', token=token) }}" class="panel mt-4">
+            {{ form.hidden_tag() }}
+            {% if counts.add %}
+            <p class="form-section-text">{{ counts.add }} new member{{ 's' if counts.add != 1 }} will be added as active, each with a Member ID. They are not emailed; they can set a password with "Forgot password".</p>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-admin-gold"><i class="fa-solid fa-check" aria-hidden="true"></i> Import {{ counts.add }} member{{ 's' if counts.add != 1 }}</button>
+                <a href="{{ url_for('admin.members_list') }}" class="btn btn-admin-quiet">Cancel</a>
+            </div>
+            {% else %}
+            <p class="form-section-text">No rows can be added. Fix the file and upload it again.</p>
+            <div class="form-actions">
+                <a href="{{ url_for('admin.member_import') }}" class="btn btn-admin-gold">Upload again</a>
+            </div>
+            {% endif %}
+            <p class="form-text mt-2">This preview expires 30 minutes after upload.</p>
+        </form>
+    </div>
+
+    <div class="col-lg-8">
+        <section class="panel panel-table">
+            <div class="panel-head"><h2 class="panel-title">Rows<span class="panel-sub">{{ counts.total }} in the file</span></h2></div>
+            <div class="table-wrap">
+                <table class="table-admin">
+                    <thead><tr>
+                        <th scope="col" class="num">Row</th>
+                        <th scope="col">Status</th>
+                        {% for f in preview.fields %}<th scope="col">{{ field_labels.get(f, f) }}</th>{% endfor %}
+                    </tr></thead>
+                    <tbody>
+                        {% for r in preview.rows %}
+                        <tr>
+                            <td class="num cell-muted">{{ r.line }}</td>
+                            <td>
+                                {% if r.status == 'add' %}{{ status_pill('active', 'Will add') }}
+                                {% elif r.status == 'duplicate' %}{{ status_pill('pending', 'Duplicate') }}
+                                {% else %}{{ status_pill('failed', 'Invalid') }}{% endif %}
+                                {% if r.reason %}<span class="cell-sub">{{ r.reason }}</span>{% endif %}
+                            </td>
+                            {% for f in preview.fields %}
+                            <td class="{{ 'cell-muted' if not r['values'].get(f) }}">{{ r['values'].get(f) or '–' }}</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

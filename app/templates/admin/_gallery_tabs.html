@@ -1,0 +1,15 @@
+{#- Photos / Videos tabs shared by the Gallery admin pages. Import WITH
+    context: {% from "admin/_gallery_tabs.html" import gallery_tabs with context %} -#}
+{% macro gallery_tabs() -%}
+{%- set ep = request.endpoint or '' -%}
+<div class="filter-bar" role="navigation" aria-label="Gallery views">
+    <div class="filter-group">
+        <span class="filter-group-label">View</span>
+        <div class="segmented">
+            <a href="{{ url_for('admin.gallery_photos') }}" class="{% if ep.startswith('admin.gallery_photo') %}active{% endif %}" {% if ep.startswith('admin.gallery_photo') %}aria-current="page"{% endif %}><i class="fa-solid fa-image" aria-hidden="true"></i> Photos</a>
+            <a href="{{ url_for('admin.gallery_videos') }}" class="{% if ep.startswith('admin.gallery_video') %}active{% endif %}" {% if ep.startswith('admin.gallery_video') %}aria-current="page"{% endif %}><i class="fa-solid fa-film" aria-hidden="true"></i> Videos</a>
+        </div>
+    </div>
+    {%- if caller is defined %}{{ caller() }}{% endif %}
+</div>
+{%- endmacro %}

@@ -36,7 +36,8 @@
         </div>
         <div>
             <div class="mb-3">
-                <button type="button" id="generatePasswordBtn" class="btn btn-sm btn-admin-quiet">
+                <button type="button" id="generatePasswordBtn" class="btn btn-sm btn-admin-quiet" data-generate-password
+                        data-password-target="newPasswordField" data-confirm-target="confirmPasswordField" data-note-target="generatedPasswordNote">
                     <i class="fa-solid fa-key" aria-hidden="true"></i> Generate a strong password
                 </button>
             </div>
@@ -63,22 +64,9 @@
         <a href="{{ url_for('admin.accounts_list') }}" class="btn btn-admin-quiet">Cancel</a>
     </div>
 </form>
+{% endblock %}
 
-<script>
-document.getElementById('generatePasswordBtn').addEventListener('click', () => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
-    const array = new Uint32Array(14);
-    window.crypto.getRandomValues(array);
-    const password = Array.from(array, n => chars[n % chars.length]).join('');
-
-    const passwordField = document.getElementById('newPasswordField');
-    const confirmField = document.getElementById('confirmPasswordField');
-    passwordField.type = 'text';
-    confirmField.type = 'text';
-    passwordField.value = password;
-    confirmField.value = password;
-    document.getElementById('generatedPasswordNote').hidden = false;
-    passwordField.select();
-});
-</script>
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin_permissions.js') }}"></script>
+<script src="{{ url_for('static', filename='js/admin_accounts.js') }}"></script>
 {% endblock %}

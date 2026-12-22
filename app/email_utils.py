@@ -21,6 +21,7 @@ change.
 import hashlib
 import os
 import smtplib
+import threading
 import uuid
 from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
@@ -76,7 +77,7 @@ def idempotency_key(*parts):
 
 
 def send_email(to_address, subject, body, html=None, reply_to=None, tags=None,
-               idempotency_key=None):
+               idempotency_key=None, timeout=resend_client.TIMEOUT, retry=True):
     """Send one email. `body` is the plain-text part (always sent); `html`
     the optional HTML part. Returns True only if the provider accepted it.
     Never raises for delivery problems."""
@@ -109,6 +110,7 @@ def send_email(to_address, subject, body, html=None, reply_to=None, tags=None,
                 from_address, to_address, subject, html=html, text=body,
                 reply_to=reply_to, tags=tags,
                 idempotency_key=idempotency_key or f'tag-{uuid.uuid4().hex}',
+                timeout=timeout, retry=retry,
             )
         except resend_client.ResendError as e:
             current_app.logger.error(
@@ -225,23 +227,43 @@ def send_password_reset(to_address, reset_url, minutes, audience='member', key_p
     )
 
 
-def notify_church(subject, heading, details, reply_to=None, category='notification'):
-    """Best-effort alert to the church inbox (MAIL_NOTIFY_TO). Does nothing
-    if unset; never raises, so a form submission can't fail because of
-    email."""
+NOTIFY_TIMEOUT = 5  # seconds; background alerts get one short attempt
+
+
+def notify_church(subject, heading, details, paragraphs=None, reply_to=None,
+                  cta_label='', cta_url='', category='notification'):
+    """Best-effort alert to the church inbox (MAIL_NOTIFY_TO).
+
+    Rendered in the request thread, then sent from a daemon background
+    thread (single attempt, 5s timeout, failures only logged), so a slow
+    or failing email provider never delays or breaks a form submission.
+    Does nothing if MAIL_NOTIFY_TO is unset. Never raises. Returns the
+    started Thread (or None) so tests can join it."""
     try:
         to_address = _cfg('MAIL_NOTIFY_TO')
-        if not to_address:
-            return False
+        if not to_address or provider() is None:
+            return None
         html, text = render_transactional(
             subject=subject, heading=heading,
-            paragraphs=['A new submission arrived on the church website.'],
-            details=details,
+            paragraphs=paragraphs or ['A new submission arrived on the church website.'],
+            details=details, cta_label=cta_label, cta_url=cta_url,
             note='Reply to this email to respond directly to the sender.' if reply_to else '',
             preheader=heading,
         )
-        return send_email(to_address, subject, text, html=html, reply_to=reply_to,
-                          tags=[{'name': 'category', 'value': category}])
+        app = current_app._get_current_object()
+
+        def _worker():
+            try:
+                with app.app_context():
+                    send_email(to_address, subject, text, html=html, reply_to=reply_to,
+                               tags=[{'name': 'category', 'value': category}],
+                               timeout=NOTIFY_TIMEOUT, retry=False)
+            except Exception as e:  # noqa: BLE001 — background; log only
+                app.logger.error(f"notify_church send failed: {type(e).__name__}")
+
+        t = threading.Thread(target=_worker, name='notify-church', daemon=True)
+        t.start()
+        return t
     except Exception as e:  # noqa: BLE001 — must never break the caller
         current_app.logger.error(f"notify_church failed: {type(e).__name__}")
-        return False
+        return None

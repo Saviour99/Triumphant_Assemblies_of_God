@@ -224,7 +224,7 @@ function initializeSermonSearch() {
         // Previous button
         const prevLi = document.createElement('li');
         prevLi.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
-        prevLi.innerHTML = `<a class="page-link" href="javascript:void(0);">Previous</a>`;
+        prevLi.innerHTML = `<a class="page-link" href="#" role="button">Previous</a>`;
         prevLi.addEventListener('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
@@ -239,7 +239,7 @@ function initializeSermonSearch() {
         for (let i = 1; i <= totalPages; i++) {
             const li = document.createElement('li');
             li.className = `page-item ${i === currentPage ? 'active' : ''}`;
-            li.innerHTML = `<a class="page-link" href="javascript:void(0);">${i}</a>`;
+            li.innerHTML = `<a class="page-link" href="#" role="button">${i}</a>`;
             li.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -252,7 +252,7 @@ function initializeSermonSearch() {
         // Next button
         const nextLi = document.createElement('li');
         nextLi.className = `page-item ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''}`;
-        nextLi.innerHTML = `<a class="page-link" href="javascript:void(0);">Next</a>`;
+        nextLi.innerHTML = `<a class="page-link" href="#" role="button">Next</a>`;
         nextLi.addEventListener('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
@@ -543,26 +543,37 @@ function initializeContactPageButtons() {
         document.getElementById('map-section')?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
     });
 
-    document.getElementById('getDirectionsBtn')?.addEventListener('click', () => {
-        const destination = encodeURIComponent('Triumphant Assemblies of God Ghana, Zuman, Accra, Ghana');
-        const fallbackUrl = `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving`;
-
-        if (!navigator.geolocation) {
-            window.open(fallbackUrl, '_blank');
-            return;
-        }
-
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                const origin = `${position.coords.latitude},${position.coords.longitude}`;
-                window.open(
-                    `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=driving`,
-                    '_blank'
-                );
-            },
-            () => window.open(fallbackUrl, '_blank')
-        );
-    });
+    // "Get directions" is a real link (href built server-side from Site
+    // settings, target=_blank rel=noopener), so the click itself always opens
+    // Google Maps synchronously: never popup-blocked, works without JS, and
+    // on phones the universal URL opens the Maps app. Without an origin Google
+    // uses / asks for the visitor's location itself. We only add the origin
+    // when location access is ALREADY granted (no prompt from this page), and
+    // only once a position arrives; denied, slow or unavailable = plain link.
+    const dirLink = document.getElementById('getDirectionsBtn');
+    if (dirLink && dirLink.href && navigator.geolocation && navigator.permissions?.query) {
+        const baseHref = dirLink.href;
+        const refresh = (status) => {
+            if (status.state !== 'granted') {
+                dirLink.href = baseHref;
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const { latitude, longitude } = pos.coords;
+                    dirLink.href = `${baseHref}&origin=${latitude.toFixed(6)}%2C${longitude.toFixed(6)}`;
+                },
+                () => { dirLink.href = baseHref; },
+                { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 }
+            );
+        };
+        navigator.permissions.query({ name: 'geolocation' })
+            .then((status) => {
+                refresh(status);
+                status.addEventListener?.('change', () => refresh(status));
+            })
+            .catch(() => { /* Permissions API unsupported: keep the plain link */ });
+    }
 }
 
 // ============ PROFILE AVATAR TOGGLE ============
@@ -588,6 +599,21 @@ function initializePageHelpers() {
         const drop = () => { img.closest('.page-header')?.classList.remove('has-image'); img.remove(); };
         if (img.complete && img.naturalWidth === 0) drop();
         else img.addEventListener('error', drop);
+    });
+
+    initMediaFrames();
+}
+
+// Uploaded images live in a .media-frame (style.css). If the file is
+// missing or broken, hide the <img> and let the frame show its fallback
+// (initials / icon) instead of the browser's broken-image glyph.
+function initMediaFrames() {
+    document.querySelectorAll('.media-frame > .media-frame__img').forEach(img => {
+        const empty = () => { img.closest('.media-frame')?.classList.add('is-empty'); };
+        // An <img> with no src yet (e.g. the share-form preview) isn't broken.
+        if (!img.getAttribute('src')) return;
+        if (img.complete && img.naturalWidth === 0) empty();
+        else img.addEventListener('error', empty, { once: true });
     });
 }
 
@@ -655,21 +681,6 @@ function sanitizeInput(input) {
     const div = document.createElement('div');
     div.textContent = input;
     return div.innerHTML;
-}
-
-// ============ CAROUSEL AUTO-PLAY ============
-function initializeCarousels() {
-    const carousels = document.querySelectorAll('.carousel');
-    carousels.forEach(carousel => {
-        try {
-            const bsCarousel = new bootstrap.Carousel(carousel, {
-                interval: 5000,
-                wrap: true
-            });
-        } catch (e) {
-            console.log('Carousel initialization error:', e);
-        }
-    });
 }
 
 // ============ SMOOTH SCROLL ============

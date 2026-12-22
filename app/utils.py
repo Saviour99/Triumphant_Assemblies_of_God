@@ -15,8 +15,13 @@ _email_validator_module.DEFAULT_TIMEOUT = 3
 
 from app import cache
 
-HTML_TAG_PATTERN = re.compile(r'<[^>]*>')
-DANGEROUS_CHARS_PATTERN = re.compile(r'[<>"\'%;()&+]')
+# An HTML tag, comment or doctype: '<' immediately followed by a letter,
+# '/', '!' or '?'. Requiring that keeps ordinary text such as "I <3 Jesus"
+# or "a < b" intact; only things a browser would parse as markup are removed.
+HTML_TAG_PATTERN = re.compile(r'<!--.*?-->|</?[A-Za-z!?][^>]*>', re.S)
+# ASCII/C1 control characters except \t (0x09) and \n (0x0a). \r is
+# normalised to \n before this runs.
+CONTROL_CHARS_PATTERN = re.compile(r'[\x00-\x08\x0b-\x1f\x7f-\x9f]')
 
 YOUTUBE_HOSTS = {'youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'}
 
@@ -42,26 +47,48 @@ def validate_email(email):
         return False
 
 
-def sanitize_text(text):
-    """Strip HTML tags and other dangerous characters from free-text input.
-    Used on every admin/public form field before it's persisted, so stored
-    values can never carry markup/script content even though Jinja2 already
-    autoescapes on render (defense in depth)."""
+def sanitize_text(text, single_line=False, max_length=None):
+    r"""Normalise free text from a user before it is stored.
+
+    This is input hygiene, not output escaping: SQL is parameterised by the
+    SQLAlchemy ORM and Jinja2 autoescapes every value on render, so ordinary
+    punctuation is never dangerous here and is kept verbatim -- apostrophes,
+    quotes, parentheses, & ; % +, emoji and non-ASCII letters (Ghanaian
+    names, Twi "Ɛ ɛ ɔ") all survive. What it does:
+
+    - coerces to str and normalises \r\n / \r line endings to \n
+    - removes HTML tags/comments, keeping their text content
+      ("<b>Amen</b>" -> "Amen")
+    - removes control characters except \n and \t
+    - trims trailing spaces on each line, collapses 3+ consecutive line
+      breaks to one blank line, trims the ends
+    - single_line=True: collapses all whitespace (newlines included) to
+      single spaces -- for names, titles, subjects, emails
+    - max_length: keeps at most that many characters of the cleaned result
+    """
+    if text is None:
+        return ''
+    text = str(text)
     if not text:
         return ''
-    text = text.strip()
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
     text = HTML_TAG_PATTERN.sub('', text)
-    text = DANGEROUS_CHARS_PATTERN.sub('', text)
+    text = CONTROL_CHARS_PATTERN.sub('', text)
+    if single_line:
+        text = ' '.join(text.split())
+    else:
+        text = '\n'.join(line.rstrip() for line in text.split('\n'))
+        text = re.sub(r'\n{3,}', '\n\n', text).strip()
+    if max_length is not None:
+        text = text[:max_length].rstrip()
     return text
 
 
 def sanitize_multiline_text(text):
-    """Same as sanitize_text, but preserves line breaks — for fields where
-    each line is a distinct item (e.g. one prayer point per line) rather
-    than a single paragraph. Blank lines are dropped."""
-    if not text:
-        return ''
-    lines = [sanitize_text(line) for line in text.splitlines()]
+    """Same cleaning as sanitize_text, for fields where each line is a
+    distinct item (e.g. one prayer point per line) rather than a paragraph.
+    Each line is trimmed and blank lines are dropped."""
+    lines = (line.strip() for line in sanitize_text(text).split('\n'))
     return '\n'.join(line for line in lines if line)
 
 

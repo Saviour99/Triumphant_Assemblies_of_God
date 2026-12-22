@@ -111,7 +111,7 @@ def _should_retry(err, can_repeat):
     return False
 
 
-def request(method, path, json=None, idempotency_key=None, timeout=TIMEOUT):
+def request(method, path, json=None, idempotency_key=None, timeout=TIMEOUT, retry=True):
     """Call the Resend API and return the decoded JSON (dict; {} for an
     empty body). Raises ResendError on failure."""
     key = api_key()
@@ -130,7 +130,7 @@ def request(method, path, json=None, idempotency_key=None, timeout=TIMEOUT):
     can_repeat = method == 'GET' or bool(idempotency_key)
 
     last_err = None
-    for attempt in range(2):
+    for attempt in range(2 if retry else 1):
         if attempt:
             time.sleep(RETRY_DELAY)
         try:
@@ -154,7 +154,7 @@ def request(method, path, json=None, idempotency_key=None, timeout=TIMEOUT):
 
 
 def send_email(from_addr, to, subject, html=None, text=None, reply_to=None,
-               tags=None, idempotency_key=None):
+               tags=None, idempotency_key=None, timeout=TIMEOUT, retry=True):
     """POST /emails. `to` is a string or list; `tags` a dict or list of
     {name, value} (ASCII letters/digits/_/- only). Returns the email id."""
     payload = {
@@ -172,5 +172,6 @@ def send_email(from_addr, to, subject, html=None, text=None, reply_to=None,
         if isinstance(tags, dict):
             tags = [{'name': k, 'value': v} for k, v in tags.items()]
         payload['tags'] = list(tags)
-    data = request('POST', '/emails', json=payload, idempotency_key=idempotency_key)
+    data = request('POST', '/emails', json=payload, idempotency_key=idempotency_key,
+                   timeout=timeout, retry=retry)
     return data.get('id', '')

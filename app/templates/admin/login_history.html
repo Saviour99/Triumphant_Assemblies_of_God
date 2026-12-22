@@ -17,7 +17,7 @@
                     <td>{{ role_pill(log.admin) }}</td>
                     <td class="nowrap">{{ log.login_at.strftime('%d %b %Y') }}</td>
                     <td class="nowrap tabular">{{ log.login_at.strftime('%H:%M:%S') }}</td>
-                    <td class="cell-muted tabular">{{ log.ip_address or '—' }}</td>
+                    <td class="cell-muted tabular">{{ log.ip_address or '–' }}</td>
                 </tr>
                 {% else %}
                 {{ empty_row(5, 'fa-clock-rotate-left', 'No sign-ins recorded yet') }}

@@ -12,6 +12,9 @@ venv/
 # Uploads (user-generated content, not source)
 app/static/uploads/
 
+# Originals kept by `flask media compress` (+ its manifest)
+instance/media_originals/
+
 # Logs
 logs/
 *.log

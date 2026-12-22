@@ -1,11 +1,19 @@
 <!DOCTYPE html>
 {#- Newsletter email. Table layout + inline styles so it holds up in Gmail,
-    Outlook (incl. the Word renderer, via the MSO conditionals) and Apple
-    Mail. Every value here is autoescaped; body_html is Markup built from
-    escaped text in app/newsletter_render.py. unsubscribe_url is Resend's
-    per-recipient {{{RESEND_UNSUBSCRIBE_URL}}} placeholder for the real
-    broadcast (passed in as a value, see render_email). -#}
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+    Outlook (incl. the Word renderer, via the MSO conditionals and a VML
+    button) and Apple Mail. Every value here is autoescaped; body_html is
+    Markup built from escaped text in app/newsletter_render.py.
+    unsubscribe_url is Resend's per-recipient {{{RESEND_UNSUBSCRIBE_URL}}}
+    placeholder for the real broadcast (passed in as a value, see
+    render_email). logo_url is site-relative in preview mode, absolute
+    (from SITE_URL) in test/broadcast mode, or empty (logo left out).
+    The dark-mode block is kept as one "@media (prefers-color-scheme: dark)"
+    rule: the admin preview's Light/Dark toggle rewrites exactly that
+    string to simulate dark-mode clients. -#}
+{%- set ci = church if church else (church_info if church_info is defined else none) -%}
+{%- set church_name = (ci.name if ci and ci.name else 'Triumphant Assemblies of God Ghana') -%}
+{%- set address = (ci.address if ci and ci.address else 'Dansoman, between Atomic and Glefe, Accra, Ghana') -%}
+<html lang="en" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,9 +25,10 @@
 <title>{{ subject }}</title>
 <!--[if mso]>
 <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
-<style>td,th,div,p,a,h1,li{font-family:Georgia,'Times New Roman',serif !important;}</style>
+<style>td,th,div,p,a,li{font-family:Arial,Helvetica,sans-serif !important;} h1,.serif{font-family:Georgia,'Times New Roman',serif !important;}</style>
 <![endif]-->
 <style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
   body { margin:0; padding:0; width:100% !important; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
   table { border-collapse:collapse; mso-table-lspace:0; mso-table-rspace:0; }
   img { border:0; outline:none; text-decoration:none; -ms-interpolation-mode:bicubic; }
@@ -27,102 +36,131 @@
   @media screen and (max-width:620px) {
     .email-shell { width:100% !important; }
     .pad { padding-left:24px !important; padding-right:24px !important; }
+    .outer { padding:0 !important; }
+    .round-top { border-radius:0 !important; }
+    .round-bottom { border-radius:0 !important; }
     .h1 { font-size:26px !important; line-height:1.25 !important; }
+    .cta a { display:block !important; }
   }
-  /* Dark mode (Apple Mail, iOS Mail, some Outlook): keep the brand banner,
-     darken the paper and card, lighten the text. Clients that force-invert
-     instead still get readable contrast since the banner is already dark
-     with light text and the card is light with dark text. */
   @media (prefers-color-scheme: dark) {
-    .bg-page { background-color:#10141D !important; }
-    .bg-card { background-color:#1A2030 !important; }
-    .t-ink, .t-ink p, .t-ink li { color:#E7EAF0 !important; }
-    .t-head { color:#FFFFFF !important; }
-    .t-muted { color:#A9B1C1 !important; }
-    .t-ink a, .t-muted a { color:#E2B867 !important; }
-    .rule { border-color:#2C3447 !important; }
+    .bg-page { background-color:#0A1328 !important; }
+    .bg-card { background-color:#14203B !important; }
+    .t-ink, .t-ink p, .t-ink li { color:#E3E8F1 !important; }
+    .t-head { color:#F1DDB0 !important; }
+    .t-muted, .t-muted p { color:#AEB7C8 !important; }
+    .t-ink a, .t-muted a { color:#E7C27A !important; }
+    .rule { border-color:#2A3756 !important; }
+    .bar { background-color:#E7C27A !important; }
   }
-  [data-ogsc] .t-ink, [data-ogsc] .t-ink p, [data-ogsc] .t-ink li { color:#E7EAF0 !important; }
-  [data-ogsc] .t-head { color:#FFFFFF !important; }
+  [data-ogsc] .t-ink, [data-ogsc] .t-ink p, [data-ogsc] .t-ink li { color:#E3E8F1 !important; }
+  [data-ogsc] .t-head { color:#F1DDB0 !important; }
+  [data-ogsc] .t-muted { color:#AEB7C8 !important; }
+  [data-ogsb] .bg-page { background-color:#0A1328 !important; }
+  [data-ogsb] .bg-card { background-color:#14203B !important; }
 </style>
 </head>
-<body class="bg-page" style="margin:0;padding:0;background-color:#F3F1EC;">
+<body class="bg-page" style="margin:0;padding:0;background-color:#EDF0F5;">
 {#- Preheader: the grey line inbox lists show after the subject. -#}
-<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{{ preview_text }}&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{{ preview_text }}&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg-page" bgcolor="#F3F1EC" style="background-color:#F3F1EC;">
-<tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg-page" bgcolor="#EDF0F5" style="background-color:#EDF0F5;">
+<tr><td align="center" class="outer" style="padding:32px 12px;">
 
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->
 <table role="presentation" class="email-shell" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;margin:0 auto;">
 
-  {#- ===== Banner ===== -#}
+  {#- ===== Masthead: logo in a gold ring on royal blue ===== -#}
   <tr>
-    <td bgcolor="#0D2B6B" align="center" style="background-color:#0D2B6B;border-radius:12px 12px 0 0;padding:36px 32px 30px 32px;" class="pad">
+    <td bgcolor="#0D2B6B" align="center" class="pad round-top" style="background-color:#0D2B6B;border-radius:14px 14px 0 0;padding:36px 32px 30px 32px;">
+      {% if logo_url %}
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
         <tr>
-          <td align="center">
-            <img src="{{ logo_url }}" width="88" height="88" alt="Triumphant Assemblies of God logo" style="display:block;width:88px;height:88px;margin:0 auto;padding:6px;background-color:#FFFFFF;border:3px solid #C8973A;border-radius:50%;">
+          <td align="center" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:3px solid #C8973A;border-radius:50%;padding:6px;">
+            <img src="{{ logo_url }}" width="76" height="76" alt="Triumphant Assemblies of God" style="display:block;width:76px;height:76px;border-radius:50%;background-color:#FFFFFF;">
           </td>
         </tr>
       </table>
-      <p style="margin:18px 0 0 0;font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:1.3;font-weight:bold;color:#FFFFFF;letter-spacing:0.3px;">Triumphant Assemblies of God</p>
-      <p style="margin:6px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.4;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:#C8973A;">Church newsletter</p>
+      {% endif %}
+      <p class="serif" style="margin:{{ '16px' if logo_url else '0' }} 0 0 0;font-family:Georgia,'Times New Roman',serif;font-size:21px;line-height:1.3;font-weight:bold;color:#FFFFFF;">Triumphant Assemblies of God</p>
+      <p style="margin:6px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#E7C27A;">Church newsletter for {{ issue_label }}</p>
     </td>
   </tr>
-  {#- Gold accent rule under the banner -#}
   <tr>
-    <td bgcolor="#C8973A" height="5" style="background-color:#C8973A;height:5px;line-height:5px;font-size:5px;">&nbsp;</td>
+    <td bgcolor="#C8973A" height="4" style="background-color:#C8973A;height:4px;line-height:4px;font-size:4px;mso-line-height-rule:exactly;">&nbsp;</td>
   </tr>
 
-  {#- ===== Body card ===== -#}
+  {#- ===== Title area ===== -#}
   <tr>
-    <td bgcolor="#FFFFFF" class="bg-card pad t-ink" style="background-color:#FFFFFF;padding:40px 48px 16px 48px;">
-      <h1 class="h1 t-head" style="margin:0 0 24px 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:bold;color:#0D2B6B;">{{ subject }}</h1>
+    <td bgcolor="#FFFFFF" class="bg-card pad t-ink" style="background-color:#FFFFFF;padding:44px 48px 0 48px;">
+      <h1 class="h1 t-head serif" style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.22;font-weight:bold;color:#0D2B6B;">{{ subject }}</h1>
+      {% if preview_text %}
+      <p class="t-muted serif" style="margin:12px 0 0 0;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.5;font-style:italic;color:#4F5869;">{{ preview_text }}</p>
+      {% endif %}
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 28px 0;">
+        <tr><td class="bar" bgcolor="#C8973A" width="56" height="3" style="background-color:#C8973A;width:56px;height:3px;line-height:3px;font-size:3px;mso-line-height-rule:exactly;">&nbsp;</td></tr>
+      </table>
+    </td>
+  </tr>
+
+  {#- ===== Message ===== -#}
+  <tr>
+    <td bgcolor="#FFFFFF" class="bg-card pad t-ink" style="background-color:#FFFFFF;padding:0 48px 8px 48px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.7;color:#2B3345;">
       {{ body_html }}
     </td>
   </tr>
 
   {% if cta_label and cta_url %}
-  {#- ===== Bulletproof CTA button (VML for Outlook, styled link elsewhere) ===== -#}
+  {#- ===== Bulletproof button: VML for Outlook, padded link elsewhere ===== -#}
   <tr>
-    <td bgcolor="#FFFFFF" class="bg-card pad" align="left" style="background-color:#FFFFFF;padding:8px 48px 28px 48px;">
+    <td bgcolor="#FFFFFF" class="bg-card pad cta" align="left" style="background-color:#FFFFFF;padding:8px 48px 32px 48px;">
       <!--[if mso]>
-      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{ cta_url }}" style="height:48px;v-text-anchor:middle;width:260px;" arcsize="15%" stroke="f" fillcolor="#C8973A">
+      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{ cta_url }}" style="height:50px;v-text-anchor:middle;width:280px;" arcsize="16%" stroke="f" fillcolor="#C8973A">
         <w:anchorlock/>
-        <center style="color:#1F1503;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">{{ cta_label }}</center>
+        <center style="color:#0D2B6B;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">{{ cta_label }}</center>
       </v:roundrect>
       <![endif]-->
       <!--[if !mso]><!-- -->
-      <a href="{{ cta_url }}" target="_blank" style="display:inline-block;background-color:#C8973A;color:#1F1503;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:48px;text-align:center;text-decoration:none;padding:0 28px;border-radius:7px;mso-hide:all;">{{ cta_label }}</a>
+      <a href="{{ cta_url }}" target="_blank" style="display:inline-block;background-color:#C8973A;color:#0D2B6B;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:50px;text-align:center;text-decoration:none;padding:0 30px;border-radius:8px;mso-hide:all;">{{ cta_label }}</a>
       <!--<![endif]-->
     </td>
   </tr>
   {% endif %}
 
+  {#- ===== Sign-off ===== -#}
   <tr>
-    <td bgcolor="#FFFFFF" class="bg-card pad" style="background-color:#FFFFFF;padding:8px 48px 36px 48px;border-radius:0 0 12px 12px;">
-      <p class="t-muted" style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:1.6;color:#5A6273;font-style:italic;">God bless you,<br>Triumphant Assemblies of God</p>
+    <td bgcolor="#FFFFFF" class="bg-card pad round-bottom" style="background-color:#FFFFFF;padding:0 48px 40px 48px;border-radius:0 0 14px 14px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td class="rule t-muted" style="border-top:1px solid #E3E7EE;padding-top:22px;">
+            <p class="serif" style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.55;font-style:italic;color:#4F5869;">God bless you,</p>
+            <p style="margin:2px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#4F5869;">Your church family at Triumphant Assemblies of God</p>
+          </td>
+        </tr>
+      </table>
     </td>
   </tr>
 
   {#- ===== Footer ===== -#}
   <tr>
-    <td align="center" class="pad" style="padding:28px 32px 8px 32px;">
-      <p class="t-muted" style="margin:0 0 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#5A6273;font-weight:bold;">Triumphant Assemblies of God Ghana</p>
-      <p class="t-muted" style="margin:0 0 14px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#5A6273;">Dansoman, between Atomic and Glefe, Accra, Ghana</p>
-      {% if site_url %}
-      <p class="t-muted" style="margin:0 0 14px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#5A6273;"><a href="{{ site_url }}" target="_blank" style="color:#0D2B6B;text-decoration:underline;">Visit our website</a></p>
+    <td align="center" class="pad t-muted" style="padding:30px 40px 8px 40px;">
+      <p style="margin:0 0 4px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#4F5869;font-weight:bold;">{{ church_name }}</p>
+      <p style="margin:0 0 14px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#4F5869;">{{ address }}</p>
+      {% if ci and ci.socials %}
+      <p style="margin:0 0 14px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#4F5869;">
+        {%- for s in ci.socials %}<a href="{{ s.url }}" target="_blank" style="color:#0D2B6B;text-decoration:underline;">{{ s.label }}</a>{% if not loop.last %}&nbsp;&nbsp;&nbsp;{% endif %}{% endfor -%}
+      </p>
       {% endif %}
-      <p class="t-muted" style="margin:0 0 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#7A8293;">
+      {% if site_url %}
+      <p style="margin:0 0 14px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#4F5869;"><a href="{{ site_url }}" target="_blank" style="color:#0D2B6B;text-decoration:underline;">Visit our website</a></p>
+      {% endif %}
+      <p style="margin:0 0 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#5F6778;">
         You're receiving this because you subscribed to our newsletter on the church website.
+        <a href="{{ unsubscribe_url }}" style="color:#5F6778;text-decoration:underline;">Unsubscribe</a>
       </p>
-      <p class="t-muted" style="margin:0 0 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#7A8293;">
-        <a href="{{ unsubscribe_url }}" style="color:#7A8293;text-decoration:underline;">Unsubscribe</a>
-      </p>
+      <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#5F6778;">&copy; {{ year }} Triumphant Assemblies of God</p>
     </td>
   </tr>
-  <tr><td style="height:24px;line-height:24px;font-size:24px;">&nbsp;</td></tr>
+  <tr><td style="height:28px;line-height:28px;font-size:28px;">&nbsp;</td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
 

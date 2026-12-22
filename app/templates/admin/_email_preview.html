@@ -1,0 +1,54 @@
+{#- Email preview panel: an inbox-style header (sender, subject, preview
+    text) over the rendered email in a sandboxed iframe. sandbox="" (no
+    allow-scripts, no allow-same-origin): the email can't run script or
+    touch the admin page. Width (Desktop 600px / Mobile 375px) and
+    Light / Dark controls are wired up by js/admin_newsletter.js and stay
+    hidden without JS. `live` = the compose page, where the subject and
+    preview text follow the form fields as the admin types. -#}
+{% macro email_preview(preview_html, subject='', preview_text='', snippet='', live=False) %}
+<section class="panel nl-preview" aria-labelledby="nlPreviewTitle" data-email-preview>
+    <div class="panel-head nl-pv-head">
+        <h2 class="panel-title" id="nlPreviewTitle">Email preview{% if live %} <span class="nl-preview-state" id="previewState" aria-live="polite"></span>{% endif %}</h2>
+        <div class="nl-pv-controls" data-pv-controls hidden>
+            <div class="nl-seg" role="group" aria-label="Screen size">
+                <button type="button" class="nl-seg-btn" data-pv-width="desktop" aria-pressed="true"><i class="fa-solid fa-desktop" aria-hidden="true"></i><span>Desktop</span></button>
+                <button type="button" class="nl-seg-btn" data-pv-width="mobile" aria-pressed="false"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i><span>Mobile</span></button>
+            </div>
+            <div class="nl-seg" role="group" aria-label="Colour scheme">
+                <button type="button" class="nl-seg-btn" data-pv-scheme="light" aria-pressed="true"><i class="fa-solid fa-sun" aria-hidden="true"></i><span>Light</span></button>
+                <button type="button" class="nl-seg-btn" data-pv-scheme="dark" aria-pressed="false"><i class="fa-solid fa-moon" aria-hidden="true"></i><span>Dark</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="nl-inbox">
+        <span class="nl-inbox-avatar" aria-hidden="true"><img src="{{ url_for('static', filename='img/logo2.png') }}" alt="" width="36" height="36"></span>
+        <div class="nl-inbox-meta">
+            <p class="nl-inbox-from">
+                <strong>{{ nl_sender_name }}</strong>
+                {% if nl_sender_email %}<span class="nl-inbox-addr">&lt;{{ nl_sender_email }}&gt;</span>
+                {% else %}<span class="nl-inbox-addr nl-inbox-missing">sending address not set yet</span>{% endif %}
+            </p>
+            <p class="nl-inbox-subject" data-pv-subject data-empty="Your subject line">{{ subject or 'Your subject line' }}</p>
+            <p class="nl-inbox-snippet" data-pv-snippet>{{ preview_text or snippet }}</p>
+        </div>
+        <span class="nl-inbox-time">{{ 'Draft' if live else 'Preview' }}</span>
+    </div>
+
+    <div class="nl-stage" data-pv-stage data-width="desktop" data-scheme="light">
+        <div class="nl-stage-bar" aria-hidden="true"></div>
+        <div class="nl-device-box">
+            <div class="nl-device">
+                <iframe {% if live %}id="previewFrame" {% endif %}class="nl-pv-frame" title="Email preview" sandbox="" referrerpolicy="no-referrer" srcdoc="{{ preview_html }}"></iframe>
+            </div>
+        </div>
+    </div>
+
+    {% if not nl_site_url %}
+    <p class="nl-pv-note">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <span>Images here load from this admin site. Real emails need the website's public address (<code>SITE_URL</code>) to show the logo; until it's set, sent emails go out without it.</span>
+    </p>
+    {% endif %}
+</section>
+{% endmacro %}

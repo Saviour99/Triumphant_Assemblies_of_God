@@ -1,0 +1,17 @@
+/* Messages > Phone numbers (admin/phone_numbers_list.html) and the phone
+   cell on admin/messages_list.html. */
+.phone-links { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.admin-body .phone-wa {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 50%;
+    color: #128C4A; background: rgba(18, 140, 74, 0.08);
+    text-decoration: none;
+}
+.admin-body .phone-wa:hover,
+.admin-body .phone-wa:focus-visible { background: rgba(18, 140, 74, 0.16); color: #0B6B37; }
+.pn-search { margin-left: auto; }
+.admin-body .pn-search .form-control { width: 220px; max-width: 100%; padding-block: 5px; }
+@media (max-width: 575.98px) {
+    .pn-search { margin-left: 0; width: 100%; }
+    .admin-body .pn-search .form-control { flex: 1 1 140px; width: auto; }
+}

@@ -368,3 +368,15 @@ if ((donationChartEl || memberChartEl) && window.Chart) {
         if (!document.hidden) pollRecentActivity();
     });
 })();
+
+// ============ MEDIA FRAMES (admin.css) ============
+// A missing/broken uploaded image: hide it and let its .media-frame show
+// the fallback (initials / icon) instead of the broken-image glyph.
+(function initMediaFrames() {
+    document.querySelectorAll('.media-frame > .media-frame__img').forEach(img => {
+        if (!img.getAttribute('src')) return;
+        const empty = () => { img.closest('.media-frame')?.classList.add('is-empty'); };
+        if (img.complete && img.naturalWidth === 0) empty();
+        else img.addEventListener('error', empty, { once: true });
+    });
+})();

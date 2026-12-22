@@ -8,6 +8,8 @@
 {% block page_banner_image %}img/pages/search.jpg{% endblock %}
 {% block meta_description %}Search devotionals, e-books, and testimonies on the Triumphant Assemblies of God blog.{% endblock %}
 
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/testimonies.css') }}">{% endblock %}
+
 {% block content %}
 
 {% call page_header(self.page_banner_image()) %}
@@ -24,7 +26,7 @@
         <div class="row">
             <div class="col-lg-8">
                 {% if not query %}
-                    <div class="alert alert-info">Enter a search term to get started — try a devotion's title or quote, an e-book's title, a member's name, or a category like "worship" or "testimonials".</div>
+                    <div class="alert alert-info">Enter a search term to get started. Try a devotion's title or quote, an e-book's title, a member's name, or a category like "worship" or "testimonials".</div>
                 {% elif not devotions and not ebooks and not testimonies %}
                     <div class="alert alert-info">No results found for &ldquo;{{ query }}&rdquo;. Try a different word, or search "devotional", "worship", "leadership", or "testimonials" to browse a whole category.</div>
                 {% else %}
@@ -76,3 +78,5 @@
 </section>
 
 {% endblock %}
+
+{% block extra_js %}<script src="{{ url_for('static', filename='js/testimonies.js') }}" defer></script>{% endblock %}

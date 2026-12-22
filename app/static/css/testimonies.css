@@ -1,0 +1,309 @@
+/* ==========================================================================
+   Testimonies — cards, blog rail, share form.
+   Used by public/blog.html (rail), public/blog_testimonies.html (grid +
+   share form) and public/blog_search.html. Builds on the tokens defined in
+   style.css (--royal, --gold, --gold-ink, --ink, --line, --f-display ...).
+   One bold element: the gold Bodoni quote mark in the card's top corner.
+   Motion: a single quiet reveal (fade + 10px rise, staggered) driven by
+   testimonies.js — off entirely under prefers-reduced-motion.
+   ========================================================================== */
+
+/* ---------- Card ---------- */
+/* Portrait: a 1:1 circle (.media-frame--circle, style.css) with a thin gold
+   ring set off by a white gap; every photo shape is cropped to it. */
+.tm-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: #fff;
+    border: 1px solid var(--line, rgba(13, 43, 107, 0.14));
+    border-radius: var(--radius-m, 8px);
+    padding: 1.5rem 1.5rem 1.35rem;
+    color: var(--ink, #14192E);
+}
+
+.tm-card__who {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    margin-bottom: 1.4rem;
+    padding-right: 3.5rem;   /* keep the name clear of the quote mark */
+}
+
+.tm-card__portrait {
+    width: 88px;
+    margin: 4px;                /* room for the ring */
+    box-shadow: 0 0 0 3px #fff, 0 0 0 4px var(--gold-soft, #E3C27F);
+}
+
+.tm-card__portrait > .media-frame__img {
+    object-position: 50% 30%;   /* keep faces in frame on tall photos */
+}
+
+/* Initials monogram (no photo / missing file). Display is controlled by
+   .media-frame.is-empty — don't set it here. */
+.tm-card__mono {
+    background: var(--royal, #0D2B6B);
+    color: var(--gold-soft, #E3C27F);
+    font-family: var(--f-display, Georgia, serif);
+    font-size: 2.1rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+
+/* The signature: an oversized gold quote mark set in the card's top corner. */
+.tm-card__mark {
+    position: absolute;
+    top: 0.1rem;
+    right: 1.1rem;
+    font-family: 'Cormorant Garamond', var(--f-display, Georgia, serif);
+    font-size: 7.5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--gold, #C8973A);
+    pointer-events: none;
+    user-select: none;
+}
+
+.tm-card__byline { min-width: 0; padding-bottom: 0.15rem; }
+
+.tm-card__name {
+    margin: 0;
+    font-family: var(--f-text, system-ui, sans-serif);
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink, #14192E);
+    overflow-wrap: anywhere;
+}
+
+.tm-card__date {
+    margin: 0.2rem 0 0;
+    font-size: 0.875rem;
+    color: var(--ink-soft, #4A5168);
+}
+
+.tm-card__quote { margin: 0; flex-grow: 1; }
+
+.tm-card__text {
+    margin: 0;
+    font-family: var(--f-display, Georgia, serif);
+    font-size: 1.075rem;
+    line-height: 1.72;
+    color: var(--ink, #14192E);
+    white-space: pre-line;
+    overflow-wrap: break-word;
+}
+
+/* Clamp only once JS is present to offer "Read more" (no-JS shows it all). */
+.tm-card.is-clampable:not(.is-open) .tm-card__text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    overflow: hidden;
+}
+
+.tm-card__more {
+    align-self: flex-start;
+    margin-top: 0.85rem;
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    font-family: var(--f-text, system-ui, sans-serif);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--royal, #0D2B6B);
+    text-decoration: underline;
+    text-decoration-color: var(--gold, #C8973A);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+    cursor: pointer;
+}
+.tm-card__more:hover { color: var(--gold-ink, #8A6420); }
+
+.tm-card__more:focus-visible,
+.tm-rail:focus-visible,
+.tm-rail-btn:focus-visible,
+.tm-link:focus-visible {
+    outline: 2px solid var(--gold, #C8973A);
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+
+/* ---------- Blog page: horizontal scroll-snap rail ---------- */
+.tm-rail-head { align-items: flex-end; }
+
+.tm-rail-nav { display: flex; gap: 0.5rem; }
+.tm-rail-nav[hidden] { display: none; }
+
+.tm-rail-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--royal, #0D2B6B);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--royal, #0D2B6B);
+    transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+.tm-rail-btn:hover:not(:disabled) { background: var(--royal, #0D2B6B); color: #fff; }
+.tm-rail-btn:disabled { opacity: 0.3; cursor: default; }
+
+.tm-rail {
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0.25rem 1.25rem;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(270px, 84%, 372px);
+    gap: 1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0.25rem;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold, #C8973A) transparent;
+}
+.tm-rail::-webkit-scrollbar { height: 6px; }
+.tm-rail::-webkit-scrollbar-thumb { background: var(--gold, #C8973A); border-radius: 3px; }
+.tm-rail::-webkit-scrollbar-track { background: transparent; }
+
+.tm-rail__item { scroll-snap-align: start; min-width: 0; }
+
+.tm-rail-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.75rem;
+    margin-top: 1.5rem;
+}
+
+.tm-link {
+    font-weight: 600;
+    color: var(--royal, #0D2B6B);
+    text-decoration: underline;
+    text-decoration-color: var(--gold, #C8973A);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+}
+.tm-link:hover { color: var(--gold-ink, #8A6420); }
+
+.tm-empty { color: var(--ink-soft, #4A5168); margin: 0; }
+
+/* ---------- Testimonies page: grid ---------- */
+.tm-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+    align-items: stretch;
+}
+@media (min-width: 768px) {
+    .tm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Share panel ---------- */
+.tm-share {
+    background: var(--royal, #0D2B6B);
+    color: #fff;
+    border-radius: var(--radius-m, 8px);
+    padding: clamp(1.5rem, 4vw, 2.25rem);
+    margin-bottom: 2.5rem;
+    scroll-margin-top: 6rem;
+}
+
+.tm-share__intro { max-width: 34rem; margin-bottom: 1.25rem; }
+.tm-share__title {
+    margin: 0 0 0.35rem;
+    font-family: var(--f-display, Georgia, serif);
+    font-weight: 500;
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
+    color: #fff;
+}
+.tm-share__intro p { margin: 0; color: rgba(255, 255, 255, 0.78); }
+
+.tm-share a:not(.btn) { color: var(--gold-soft, #E3C27F); }
+
+.tm-share__messages { margin-bottom: 1.25rem; }
+.tm-flash {
+    margin: 0 0 0.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-s, 4px);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.tm-flash--ok { border-color: var(--gold-soft, #E3C27F); }
+.tm-flash--error { background: rgba(180, 35, 24, 0.25); border-color: #F4A39A; }
+
+.tm-form { display: grid; gap: 0.4rem; max-width: 40rem; }
+.tm-form__as { margin: 0 0 0.75rem; color: rgba(255, 255, 255, 0.78); }
+.tm-form__as strong { color: #fff; font-weight: 600; }
+
+.tm-form__label { font-weight: 600; margin-top: 0.5rem; }
+.tm-form__optional { font-weight: 400; color: rgba(255, 255, 255, 0.65); font-size: 0.875rem; }
+
+.tm-form__textarea,
+.tm-form__file {
+    width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: var(--radius-s, 4px);
+    background: #fff;
+    color: var(--ink, #14192E);
+    padding: 0.7rem 0.85rem;
+    font: inherit;
+}
+.tm-form__textarea { min-height: 9rem; resize: vertical; line-height: 1.6; }
+.tm-form__textarea:focus,
+.tm-form__file:focus {
+    outline: 2px solid var(--gold, #C8973A);
+    outline-offset: 2px;
+}
+
+.tm-form__photo { display: flex; align-items: center; gap: 1rem; }
+.tm-form__preview {
+    width: 72px;                /* 1:1 circle, same crop as the published card */
+    box-shadow: 0 0 0 2px var(--gold-soft, #E3C27F);
+}
+.tm-form__preview[hidden] { display: none; }
+
+.tm-form__help { margin: 0; font-size: 0.875rem; color: rgba(255, 255, 255, 0.72); }
+
+.tm-form__consent {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    margin-top: 0.85rem;
+}
+.tm-form__consent .form-check-input { flex: none; margin-top: 0.3rem; }
+
+.tm-form__submit { justify-self: start; margin: 0.9rem 0 0.4rem; }
+
+.tm-share__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
+
+/* ---------- Reveal (JS adds .tm-reveal-ready only when motion is OK) ---------- */
+.tm-reveal-ready > * {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+        opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+        transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition-delay: var(--tm-delay, 0ms);
+}
+.tm-reveal-ready > .is-in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .tm-rail { scroll-behavior: auto; }
+    .tm-reveal-ready > * { opacity: 1; transform: none; transition: none; }
+    .tm-rail-btn { transition: none; }
+}
+
+@media (max-width: 575.98px) {
+    .tm-card { padding: 1.25rem 1.2rem 1.15rem; }
+    .tm-card__portrait { width: 76px; }
+    .tm-card__mark { font-size: 6rem; right: 0.8rem; }
+    .tm-card__who { gap: 1rem; padding-right: 2.75rem; }
+}

@@ -18,9 +18,9 @@
                 <tr>
                     <td style="width:60px;">
                         {% if e.thumbnail_filename %}
-                            <img src="{{ url_for('static', filename=e.thumbnail_filename) }}" alt="" class="cell-thumb">
+                            <span class="thumb-frame media-frame media-frame--cover media-frame--contain"><img class="media-frame__img" src="{{ url_for('static', filename=e.thumbnail_filename) }}" alt="" width="36" height="54" loading="lazy"><span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-book"></i></span></span>
                         {% else %}
-                            <span class="cell-thumb-empty" aria-hidden="true"><i class="fa-solid fa-book"></i></span>
+                            <span class="thumb-frame media-frame media-frame--cover is-empty" aria-hidden="true"><span class="media-frame__fallback"><i class="fa-solid fa-book"></i></span></span>
                         {% endif %}
                     </td>
                     <td><span class="cell-primary">{{ e.title }}</span><span class="cell-sub">{{ e.author }}</span></td>

@@ -5,16 +5,26 @@
 
 {% block page_intro %}{{ pagination.total }} member{{ 's' if pagination.total != 1 }} on record. Deactivated members keep their giving history.{% endblock %}
 {% block page_actions %}
+    <a href="{{ url_for('admin.member_import') }}" class="btn btn-admin-quiet"><i class="fa-solid fa-file-import" aria-hidden="true"></i> Import members</a>
     <a href="{{ url_for('admin.member_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add member</a>
 {% endblock %}
 
 {% block content %}
 <section class="panel panel-table">
+    <div class="filter-bar">
+        <form class="filter-group member-search" method="GET" action="{{ url_for('admin.members_list') }}" role="search">
+            <label for="memberSearch" class="filter-group-label">Search</label>
+            <input type="search" id="memberSearch" name="q" value="{{ q }}" class="form-control" placeholder="Name, email, phone or Member ID" maxlength="100" autocomplete="off">
+            <button type="submit" class="btn btn-sm btn-admin-quiet">Search</button>
+            {% if q %}<a href="{{ url_for('admin.members_list') }}" class="btn btn-sm btn-admin-quiet">Clear</a>{% endif %}
+        </form>
+    </div>
     <div class="table-wrap">
         <table class="table-admin">
             <thead>
                 <tr>
                     <th scope="col">Name</th>
+                    <th scope="col">Member ID</th>
                     <th scope="col">Phone</th>
                     <th scope="col">Status</th>
                     <th scope="col">Joined</th>
@@ -28,7 +38,8 @@
                         <a href="{{ url_for('admin.member_profile', member_id=m.id) }}" class="cell-primary">{{ m.full_name | title }}</a>
                         <span class="cell-sub">{{ m.email }}</span>
                     </td>
-                    <td class="nowrap {{ 'cell-muted' if not m.phone }}">{{ m.phone or '—' }}</td>
+                    <td class="nowrap">{% if m.member_code %}<span class="member-code">{{ m.member_code }}</span>{% else %}<span class="cell-muted">–</span>{% endif %}</td>
+                    <td class="nowrap {{ 'cell-muted' if not m.phone }}">{{ m.phone or '–' }}</td>
                     <td>
                         {% if m.is_active_member %}{{ status_pill('active', 'Active') }}{% else %}{{ status_pill('inactive', 'Deactivated') }}{% endif %}
                     </td>
@@ -46,7 +57,11 @@
                     </td>
                 </tr>
                 {% else %}
-                {{ empty_row(5, 'fa-users', 'No members yet', 'Members appear here when they register on the website, or you can add one yourself.', url_for('admin.member_add'), 'Add member') }}
+                {% if q %}
+                {{ empty_row(6, 'fa-magnifying-glass', 'No matching members', 'Try a different name, email, phone number or Member ID.') }}
+                {% else %}
+                {{ empty_row(6, 'fa-users', 'No members yet', 'Members appear here when they register on the website, or you can add one yourself.', url_for('admin.member_add'), 'Add member') }}
+                {% endif %}
                 {% endfor %}
             </tbody>
         </table>

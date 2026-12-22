@@ -42,7 +42,7 @@
             <div class="field">
                 {% if ebook and ebook.thumbnail_filename %}
                 <div class="file-current">
-                    <img src="{{ url_for('static', filename=ebook.thumbnail_filename) }}" alt="Current cover of {{ ebook.title }}">
+                    <span class="preview-frame media-frame media-frame--cover media-frame--contain"><img class="media-frame__img" src="{{ url_for('static', filename=ebook.thumbnail_filename) }}" alt="Current cover of {{ ebook.title }}" width="80" height="120"><span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-book"></i></span></span>
                     <span class="cell-muted">Current cover</span>
                 </div>
                 {% endif %}

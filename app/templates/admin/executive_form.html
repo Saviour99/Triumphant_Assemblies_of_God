@@ -1,0 +1,67 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}{{ 'Edit' if executive else 'Add' }} Executive - Admin{% endblock %}
+{% block page_title %}{{ 'Edit executive' if executive else 'Add executive' }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_executives.css') }}">{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.executives_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All executives</a>{% endblock %}
+
+{% block content %}
+{% set current_photo = url_for('static', filename=executive.photo_filename) if executive and executive.photo_filename else None %}
+<form method="POST" enctype="multipart/form-data" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Executive</h2>
+            <p class="form-section-text">Shown on the About page exactly as entered.</p>
+        </div>
+        <div>
+            {{ field(form.full_name, help='Include a title if they use one, e.g. Elder or Mrs.') }}
+            {{ field(form.role_title, help='Their role or position, e.g. Church Secretary.') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Photo</h2>
+            <p class="form-section-text">A real photo of this person, shared with their permission. Without one, the website shows their initials.</p>
+        </div>
+        <div>
+            {% if current_photo %}
+            <div class="ex-admin-current">
+                <span class="preview-frame media-frame"><img class="media-frame__img" src="{{ current_photo }}" alt="Current photo of {{ executive.full_name }}" width="112" height="140"><span class="media-frame__fallback ex-admin-mono" aria-hidden="true">{{ executive.initials }}</span></span>
+                <div class="field mb-0">
+                    <div class="form-check">
+                        {{ form.remove_photo(class="form-check-input") }}
+                        {{ form.remove_photo.label(class="form-check-label") }}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {{ field(form.photo, label=('Replace photo' if current_photo else 'Photo'), optional=True, help='JPG, PNG or WebP, up to 3 MB. Portrait photos (head and shoulders) crop best.', accept='image/jpeg,image/png,image/webp') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">On the website</h2>
+            <p class="form-section-text">Lower numbers show first. You can also use the arrows on the list.</p>
+        </div>
+        <div>
+            {{ field(form.display_order, help='0 to 9999.', type='number', min='0', max='9999', inputmode='numeric') }}
+            <div class="field">
+                <div class="form-check">
+                    {{ form.is_published(class="form-check-input") }}
+                    {{ form.is_published.label(class="form-check-label") }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">{{ 'Save changes' if executive else 'Add executive' }}</button>
+        <a href="{{ url_for('admin.executives_list') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

@@ -9,17 +9,18 @@ from app.models import (
     VideoSermon, AudioSermon, Devotion, Ebook, Testimony
 )
 from app.utils import get_ebooks_by_category, get_testimonies, validate_email, sanitize_text as sanitize_input
-from app.security import site_base_url
+from app.security import site_base_url, external_url
 from app.email_utils import notify_church
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from sqlalchemy import or_
 import re
 
 main_bp = Blueprint('main', __name__)
 api_bp = Blueprint('api', __name__)
 
-from app.site_settings import get_church_info  # noqa: E402
+from app.site_settings import get_church_info, normalize_phone  # noqa: E402
+from app.executives import get_published_executives  # noqa: E402
 
 # Legacy static church data. The live values are admin-editable
 # (/admin/site-settings, app/site_settings.py) and reach templates via
@@ -67,25 +68,25 @@ LEADERSHIP = [
 MINISTRIES = [
     {
         'name': 'Children\'s Ministry',
-        'icon': 'fa-child',
+        'icon': 'fa-children',
         'description': 'Nurturing young hearts in the knowledge and love of Christ through age-appropriate programs, activities, and spiritual guidance.',
         'contact': 'children@triumphantag.com'
     },
     {
         'name': 'Youth Ministry',
-        'icon': 'fa-users',
+        'icon': 'fa-people-group',
         'description': 'Empowering young adults to grow in faith, develop leadership skills, and serve the community with purpose and passion.',
         'contact': 'youth@triumphantag.com'
     },
     {
         'name': 'Women\'s Fellowship',
-        'icon': 'fa-female',
+        'icon': 'fa-person-dress',
         'description': 'A supportive community for women to grow spiritually, share experiences, and serve together in various church initiatives.',
         'contact': 'women@triumphantag.com'
     },
     {
         'name': 'Men\'s Fellowship',
-        'icon': 'fa-male',
+        'icon': 'fa-person',
         'description': 'Building strong men of faith through prayer, study, and service to strengthen families and the church community.',
         'contact': 'men@triumphantag.com'
     },
@@ -97,7 +98,7 @@ MINISTRIES = [
     },
     {
         'name': 'Outreach & Missions',
-        'icon': 'fa-globe',
+        'icon': 'fa-earth-africa',
         'description': 'Extending God\'s love and compassion to the community and beyond through evangelism, community service, and mission work.',
         'contact': 'missions@triumphantag.com'
     }
@@ -133,6 +134,7 @@ def about():
                          purpose=purpose,
                          core_values=core_values,
                          leadership=LEADERSHIP,
+                         executives=get_published_executives(),
                          church_info=get_church_info())
 
 @main_bp.route('/ministries')
@@ -167,6 +169,36 @@ def events():
         past_events=past_events,
         church_info=get_church_info()
     )
+
+GALLERY_PHOTOS_PER_PAGE = 24
+GALLERY_VIDEOS_PER_PAGE = 9
+
+
+@main_bp.route('/gallery')
+def gallery():
+    """Public Gallery: published photos (filterable by album) and videos,
+    each paginated on its own query param. Managed in /admin/gallery."""
+    from app.models import GalleryPhoto, GalleryVideo
+    album = (request.args.get('album') or '').strip()[:100]
+    photo_q = GalleryPhoto.query.filter(GalleryPhoto.is_published.is_(True))
+    albums = [row[0] for row in (
+        db.session.query(GalleryPhoto.album)
+        .filter(GalleryPhoto.is_published.is_(True), GalleryPhoto.album.isnot(None), GalleryPhoto.album != '')
+        .distinct().order_by(GalleryPhoto.album.asc()).all()
+    )]
+    if album and album in albums:
+        photo_q = photo_q.filter(GalleryPhoto.album == album)
+    else:
+        album = ''
+    photos = photo_q.order_by(GalleryPhoto.created_at.desc(), GalleryPhoto.id.desc()).paginate(
+        page=max(request.args.get('photos_page', 1, type=int) or 1, 1),
+        per_page=GALLERY_PHOTOS_PER_PAGE, error_out=False)
+    videos = (GalleryVideo.query.filter(GalleryVideo.is_published.is_(True))
+              .order_by(GalleryVideo.created_at.desc(), GalleryVideo.id.desc())
+              .paginate(page=max(request.args.get('videos_page', 1, type=int) or 1, 1),
+                        per_page=GALLERY_VIDEOS_PER_PAGE, error_out=False))
+    return render_template('public/gallery.html', photos=photos, videos=videos,
+                           albums=albums, album=album, church_info=get_church_info())
 
 @main_bp.route('/blog')
 def blog():
@@ -310,8 +342,14 @@ def contact():
 
 @main_bp.route('/giving')
 def giving():
-    """Offering page"""
-    return render_template('public/offering.html', church_info=get_church_info())
+    """Offering page. Paystack keys are read at request time (dashboard >
+    .env); without both keys the page shows a friendly "being set up"
+    note instead of a form whose button can't work."""
+    from app import paystack_client
+    pk = paystack_client.public_key()
+    return render_template('public/offering.html', church_info=get_church_info(),
+                           paystack_public_key=pk,
+                           giving_enabled=bool(pk and paystack_client.secret_key()))
 
 PAYSTACK_REFERENCE_RE = re.compile(r'[A-Za-z0-9_-]{1,100}')
 GIVING_TYPE_LABELS = {
@@ -411,6 +449,7 @@ def sitemap_xml():
         {'loc': url_for('main.ministries'), 'changefreq': 'monthly', 'priority': '0.6'},
         {'loc': url_for('main.sermons'), 'changefreq': 'weekly', 'priority': '0.8'},
         {'loc': url_for('main.events'), 'changefreq': 'weekly', 'priority': '0.6'},
+        {'loc': url_for('main.gallery'), 'changefreq': 'weekly', 'priority': '0.6'},
         {'loc': url_for('main.blog'), 'changefreq': 'daily', 'priority': '0.9', 'lastmod': devotion_lastmod},
         {'loc': url_for('main.blog_devotionals'), 'changefreq': 'daily', 'priority': '0.7', 'lastmod': devotion_lastmod},
         {'loc': url_for('main.blog_worship'), 'changefreq': 'monthly', 'priority': '0.5'},
@@ -448,9 +487,9 @@ def prayer_request():
     try:
         data = request.get_json(silent=True) or {}
 
-        name = sanitize_input(data.get('name', ''))
-        email = sanitize_input(data.get('email', ''))
-        topic = sanitize_input(data.get('topic', ''))
+        name = sanitize_input(data.get('name', ''), single_line=True, max_length=255)
+        email = sanitize_input(data.get('email', ''), single_line=True, max_length=255)
+        topic = sanitize_input(data.get('topic', ''), single_line=True, max_length=255)
         message = sanitize_input(data.get('message', ''))
 
         if not all([name, email, topic, message]):
@@ -465,11 +504,17 @@ def prayer_request():
         db.session.add(PrayerRequest(name=name, email=email, topic=topic, message=message))
         db.session.commit()
 
-        # Best-effort alert to MAIL_NOTIFY_TO (no-op if unset; never raises).
+        # Best-effort alert to MAIL_NOTIFY_TO (no-op if unset; sent in the
+        # background, never raises). Privacy: no name, contact details,
+        # topic or prayer text in the email — only a link to the dashboard.
         notify_church(
-            f'New prayer request: {topic}'[:150], 'New prayer request',
-            [('Name', name), ('Email', email), ('Topic', topic), ('Request', message)],
-            reply_to=email, category='prayer_request',
+            'New prayer request', 'New prayer request',
+            [('Received', datetime.now(timezone.utc).strftime('%d %b %Y, %H:%M UTC'))],
+            paragraphs=['A new prayer request was received on the church website. '
+                        'Sign in to the admin dashboard to read it.'],
+            cta_label='View prayer requests',
+            cta_url=external_url('admin.prayer_requests_list'),
+            category='prayer_request',
         )
 
         return jsonify({'success': True, 'message': 'Prayer request submitted successfully'}), 201
@@ -487,10 +532,13 @@ def contact_form():
     try:
         data = request.get_json(silent=True) or {}
 
-        name = sanitize_input(data.get('name', ''))
-        email = sanitize_input(data.get('email', ''))
-        phone = sanitize_input(data.get('phone', ''))
-        subject = sanitize_input(data.get('subject', ''))
+        name = sanitize_input(data.get('name', ''), single_line=True, max_length=255)
+        email = sanitize_input(data.get('email', ''), single_line=True, max_length=255)
+        # Store Ghana/international numbers in E.164 ('+233501116130', fits
+        # VARCHAR(20)); keep what the person typed if it doesn't parse.
+        phone_raw = sanitize_input(data.get('phone', ''), single_line=True, max_length=40)
+        phone = (normalize_phone(phone_raw) or phone_raw)[:20]
+        subject = sanitize_input(data.get('subject', ''), single_line=True, max_length=255)
         message = sanitize_input(data.get('message', ''))
 
         if not all([name, email, subject, message]):
@@ -502,7 +550,8 @@ def contact_form():
         db.session.add(ContactMessage(name=name, email=email, phone=phone or None, subject=subject, message=message))
         db.session.commit()
 
-        # Best-effort alert to MAIL_NOTIFY_TO (no-op if unset; never raises).
+        # Best-effort alert to MAIL_NOTIFY_TO (no-op if unset; sent in the
+        # background, never raises).
         notify_church(
             f'New contact message: {subject}'[:150], 'New contact message',
             [('Name', name), ('Email', email), ('Phone', phone or '-'),
@@ -524,7 +573,7 @@ def newsletter():
     """Handle newsletter signup"""
     try:
         data = request.get_json(silent=True) or {}
-        email = sanitize_input(data.get('email', ''))
+        email = sanitize_input(data.get('email', ''), single_line=True, max_length=255)
 
         if not email:
             return jsonify({'success': False, 'message': 'Email is required'}), 400
@@ -571,11 +620,18 @@ def giving_init():
     back a reference for the browser to open the Paystack popup with.
     """
     try:
+        # Keys read at call time (dashboard > .env); see app/paystack_client.py.
+        from app import paystack_client
+        public_key = paystack_client.public_key()
+        if not (public_key and paystack_client.secret_key()):
+            return jsonify({'success': False,
+                            'message': 'Online giving is being set up. Please try again later.'}), 503
+
         data = request.get_json(silent=True) or {}
 
-        giving_type = sanitize_input(data.get('giving_type', ''))
-        donor_name = sanitize_input(data.get('donor_name', ''))
-        donor_email = sanitize_input(data.get('donor_email', ''))
+        giving_type = sanitize_input(data.get('giving_type', ''), single_line=True)
+        donor_name = sanitize_input(data.get('donor_name', ''), single_line=True, max_length=255)
+        donor_email = sanitize_input(data.get('donor_email', ''), single_line=True, max_length=255)
 
         if giving_type not in VALID_GIVING_TYPES:
             return jsonify({'success': False, 'message': 'Invalid giving type'}), 400
@@ -618,7 +674,7 @@ def giving_init():
             # The stored (quantized) amount — what Paystack must charge.
             'amount': float(donation.amount),
             'email': donor_email,
-            'public_key': current_app.config.get('PAYSTACK_PUBLIC_KEY', '')
+            'public_key': public_key
         }), 201
 
     except Exception as e:
@@ -646,27 +702,42 @@ def _verify_with_paystack(reference):
     where ok is True only if Paystack confirms a successful charge. Shared
     by the client-triggered verify endpoint; the webhook doesn't need this
     round trip since the webhook signature is itself the trust mechanism."""
-    import requests
+    # Secret key read at call time (dashboard > .env), see app/paystack_client.py.
+    from app import paystack_client
+    return paystack_client.verify_transaction(reference)
 
-    secret_key = current_app.config.get('PAYSTACK_SECRET_KEY', '')
-    if not secret_key:
-        current_app.logger.error('PAYSTACK_SECRET_KEY is not configured')
-        return None, None
 
+def _notify_donation_completed(donation_id):
+    """Best-effort alert to MAIL_NOTIFY_TO for a completed donation. Only
+    ever called right after _set_donation_status_once() returned True for
+    the 'completed' transition, so verify + webhook (or a retried webhook)
+    send exactly one alert per donation. Never raises."""
     try:
-        resp = requests.get(
-            f'https://api.paystack.co/transaction/verify/{reference}',
-            headers={'Authorization': f'Bearer {secret_key}'},
-            timeout=10
+        donation = db.session.get(Giving, donation_id)
+        if donation is None:
+            return None
+        fund = GIVING_TYPE_LABELS.get(donation.giving_type,
+                                      (donation.giving_type or '').replace('_', ' ').title())
+        when = _accra_time(donation.created_at)
+        details = [
+            ('Amount', f'GH₵{Decimal(donation.amount):,.2f}'),
+            ('Fund', fund or '-'),
+            ('Donor', donation.donor_name or '-'),
+            ('Donor email', donation.donor_email or '-'),
+            ('Reference', donation.paystack_reference or '-'),
+            ('Given', when.strftime('%d %b %Y, %H:%M') + ' (Accra)' if when else '-'),
+            ('Confirmed', datetime.now(timezone.utc).strftime('%d %b %Y, %H:%M UTC')),
+        ]
+        return notify_church(
+            f'New gift received: GH₵{Decimal(donation.amount):,.2f} ({fund})'[:150],
+            'Online gift received', details,
+            paragraphs=['A payment was confirmed by Paystack on the church website.'],
+            cta_label='View giving', cta_url=external_url('admin.giving_list'),
+            category='donation_completed',
         )
-        payload = resp.json()
-    except Exception as e:
-        current_app.logger.error(f'paystack verify request error: {e}')
-        return None, None
-
-    if not isinstance(payload, dict):
-        return None, None
-    return payload, (payload.get('data') or {})
+    except Exception as e:  # noqa: BLE001 — must never break the payment flow
+        current_app.logger.error(f'donation alert failed: {type(e).__name__}')
+        return None
 
 
 @api_bp.route('/paystack/verify', methods=['POST'])
@@ -679,7 +750,7 @@ def paystack_verify():
     path — if the browser never calls this (closed tab, dropped network),
     /api/paystack/webhook is the authoritative fallback that reconciles it.
     """
-    reference = sanitize_input(str((request.get_json(silent=True) or {}).get('reference', '')))
+    reference = sanitize_input((request.get_json(silent=True) or {}).get('reference', ''), single_line=True)
     if not reference:
         return jsonify({'success': False, 'message': 'Missing reference'}), 400
     # References are generated by giving_init (uuid hex). Reject anything
@@ -704,7 +775,8 @@ def paystack_verify():
     if payload.get('status') and charge_status == 'success' \
             and paystack_data.get('amount') == expected_kobo \
             and (paystack_data.get('currency') or '').upper() == GIVING_CURRENCY:
-        _set_donation_status_once(donation.id, 'completed', from_statuses=('pending', 'failed'))
+        if _set_donation_status_once(donation.id, 'completed', from_statuses=('pending', 'failed')):
+            _notify_donation_completed(donation.id)
         return jsonify({'success': True, 'message': 'Payment verified'}), 200
 
     if payload.get('status') and charge_status in PAYSTACK_FINAL_FAILURE_STATUSES:
@@ -743,7 +815,10 @@ def paystack_webhook():
     with the secret key) is what proves this request actually came from
     Paystack — verified before any of the payload is trusted.
     """
-    secret_key = current_app.config.get('PAYSTACK_SECRET_KEY', '')
+    # Current secret key (dashboard > .env) at call time, so a key rotated
+    # in /admin/integrations signs/validates the very next webhook.
+    from app import paystack_client
+    secret_key = paystack_client.secret_key()
     signature = request.headers.get('X-Paystack-Signature', '')
     raw_body = request.get_data()
 
@@ -781,6 +856,7 @@ def paystack_webhook():
         changed = _set_donation_status_once(donation.id, 'completed', from_statuses=('pending', 'failed'))
         if changed:
             current_app.logger.info(f'paystack_webhook: donation {donation.id} marked completed')
+            _notify_donation_completed(donation.id)
     else:
         current_app.logger.warning(
             f'paystack_webhook: reference={reference!r} status/amount/currency mismatch, not completing'

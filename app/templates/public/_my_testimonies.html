@@ -1,0 +1,40 @@
+{#- Member profile: the member's own testimony submissions + their status.
+    Included from auth/profile.html; my_testimonies() is a template global
+    from app/testimony_submit.py. Bootstrap classes plus the shared
+    .media-frame helpers in style.css, so the profile page needs no extra
+    stylesheet. -#}
+{% set mine = my_testimonies() %}
+<section id="my-testimonies" class="mb-5" aria-labelledby="my-testimonies-title">
+    <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+        <h4 id="my-testimonies-title" class="mb-0" style="font-family:var(--font-display); color:var(--royal-blue);">My testimonies</h4>
+        <a href="{{ url_for('main.blog_testimonies') }}#share">Share a testimony</a>
+    </div>
+    {% if mine %}
+    <ul class="list-group">
+        {% for t in mine %}
+        <li class="list-group-item d-flex gap-3 align-items-start">
+            {% if t.image_filename %}
+            {#- Same 1:1 circle crop the published card uses (.media-frame, style.css). -#}
+            <span class="media-frame media-frame--circle my-tm-thumb">
+                <img class="media-frame__img" src="{{ url_for('static', filename=t.image_filename) }}" alt="The photo you sent with this testimony" width="48" height="48" loading="lazy">
+                <span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-image"></i></span>
+            </span>
+            {% endif %}
+            <div class="flex-grow-1">
+                <p class="mb-1">{{ t.testimony[:160] }}{% if t.testimony|length > 160 %}…{% endif %}</p>
+                <small class="text-muted">Sent {{ (t.submitted_at or t.created_at).strftime('%d %b %Y') }}</small>
+            </div>
+            {% if t.status == 'approved' %}
+                <span class="badge rounded-pill text-bg-success">On the website</span>
+            {% elif t.status == 'rejected' %}
+                <span class="badge rounded-pill text-bg-secondary">Not published</span>
+            {% else %}
+                <span class="badge rounded-pill text-bg-warning">Waiting for review</span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted mb-0">You haven't shared a testimony yet. <a href="{{ url_for('main.blog_testimonies') }}#share">Tell us what God has done</a>.</p>
+    {% endif %}
+</section>

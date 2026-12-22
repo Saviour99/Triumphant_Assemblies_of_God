@@ -62,9 +62,31 @@ INTEGRATION_KEYS = {
     'MAIL_NOTIFY_TO': {
         'label': 'Notification inbox', 'secret': False,
         'help': 'Inbox that receives admin notifications (new prayer requests, '
-                'messages, donations).',
+                'messages, member registrations, completed donations).',
+    },
+    'PAYSTACK_SECRET_KEY': {
+        'label': 'Paystack secret key', 'secret': True, 'group': 'payments',
+        'help': 'Paystack dashboard > Settings > API Keys & Webhooks > Secret Key '
+                '(starts with "sk_test_" or "sk_live_"). Also signs the webhook.',
+    },
+    'PAYSTACK_PUBLIC_KEY': {
+        'label': 'Paystack public key', 'secret': False, 'group': 'payments',
+        'help': 'Same Paystack page > Public Key (starts with "pk_test_" or '
+                '"pk_live_"). Used by the giving page popup.',
+    },
+    'VYNFY_API_KEY': {
+        'label': 'Vynfy API key', 'secret': True, 'group': 'registration',
+        'help': 'Vynfy dashboard (vynfy.com) > API key. Phone (OTP) verification '
+                'for member registration stays off until this is set.',
+    },
+    'VYNFY_BASE_URL': {
+        'label': 'Vynfy API base URL', 'secret': False, 'group': 'registration',
+        'help': 'Optional. Leave blank to use https://sms.vynfy.com. Set it only if '
+                'Vynfy gives this account a different https API base URL.',
     },
 }
+for _k, _m in INTEGRATION_KEYS.items():
+    _m.setdefault('group', 'email')
 
 CACHE_KEY = 'integration_settings:ciphertexts:v1'
 CACHE_TTL = 60  # seconds
@@ -202,10 +224,14 @@ def integration_status(key):
     return {'source': source, 'needs_reentry': needs_reentry, 'display': display}
 
 
+# Known non-secret key prefixes kept visible when masking (shows the mode).
+_MASK_PREFIXES = ('sk_test_', 'sk_live_', 'pk_test_', 'pk_live_', 're_')
+
+
 def mask_secret(val):
     if not val:
         return ''
-    prefix = 're_' if val.startswith('re_') else ''
+    prefix = next((p for p in _MASK_PREFIXES if val.startswith(p)), '')
     return f'{prefix}••••{val[-4:]}' if len(val) > 8 else '••••'
 
 
@@ -251,3 +277,16 @@ def valid_address(value, allow_name=True):
         m = _NAMED_RE.match(value)
         return bool(m and _EMAIL_RE.match(m.group(2)))
     return False
+
+
+# -------------------------------------------------------------- paystack ---
+
+def paystack_key_mode(key):
+    """'test' | 'live' | None from a Paystack key's prefix (sk_/pk_)."""
+    key = key or ''
+    for kind in ('sk_', 'pk_'):
+        if key.startswith(kind + 'test_'):
+            return 'test'
+        if key.startswith(kind + 'live_'):
+            return 'live'
+    return None

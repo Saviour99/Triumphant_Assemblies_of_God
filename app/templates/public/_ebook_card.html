@@ -1,26 +1,28 @@
 {% macro ebook_card(e) %}
 <div class="ebook-card mb-4">
-    <div class="ebook-thumbnail">
+    {#- 2:3 cover frame; covers are contained (never cropped) so their
+        title text stays readable. The placeholder doubles as the fallback
+        when the file is missing (main.js sets .is-empty). -#}
+    <div class="ebook-thumbnail media-frame media-frame--cover media-frame--contain{% if not e.thumbnail_filename %} is-empty{% endif %}">
         {% if e.thumbnail_filename %}
-            <img src="{{ url_for('static', filename=e.thumbnail_filename) }}" alt="{{ e.title }} book cover">
-        {% else %}
-            <div class="ebook-thumbnail-placeholder">
-                <i class="fa-solid fa-book"></i>
-                <span>{{ e.title }}</span>
-            </div>
+            <img class="media-frame__img" src="{{ url_for('static', filename=e.thumbnail_filename) }}" alt="{{ e.title }} book cover" width="90" height="135" loading="lazy" decoding="async">
         {% endif %}
+        <div class="ebook-thumbnail-placeholder media-frame__fallback">
+            <i class="fa-solid fa-book" aria-hidden="true"></i>
+            <span>{{ e.title }}</span>
+        </div>
     </div>
     <div class="ebook-details">
         <span class="badge bg-gold mb-2">{{ e.category|title }}</span>
         <h4>{{ e.title }}</h4>
-        <p class="post-meta mb-2"><span class="author"><i class="fas fa-user-pen"></i> {{ e.author }}</span></p>
+        <p class="post-meta mb-2"><span class="author"><i class="fas fa-user-pen" aria-hidden="true"></i> {{ e.author }}</span></p>
         {% if e.summary %}<p>{{ e.summary }}</p>{% endif %}
         {% if e.file_path %}
             <a href="{{ url_for('static', filename=e.file_path) }}" class="btn btn-primary btn-sm" download>
-                <i class="fa-solid fa-download"></i> Download
+                <i class="fa-solid fa-download" aria-hidden="true"></i> Download
             </a>
         {% else %}
-            <span class="text-muted small"><i class="fa-solid fa-clock"></i> Download coming soon</span>
+            <span class="text-muted small"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Download coming soon</span>
         {% endif %}
     </div>
 </div>

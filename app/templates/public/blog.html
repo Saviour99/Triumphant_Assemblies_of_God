@@ -7,6 +7,8 @@
 {% block page_banner_image %}img/pages/blog.jpg{% endblock %}
 {% block meta_description %}Read today's daily devotion, browse recent testimonies, and stay encouraged with fresh content from Triumphant Assemblies of God.{% endblock %}
 
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/testimonies.css') }}">{% endblock %}
+
 {% block content %}
 
 <!-- Page Header -->
@@ -31,7 +33,7 @@
 
                 <div class="text-center mb-5">
                     <a href="{{ url_for('main.blog_devotionals') }}" class="btn btn-outline-primary">
-                        <i class="fa-solid fa-book-open"></i> View All Devotionals
+                        <i class="fa-solid fa-book-open-reader" aria-hidden="true"></i> View All Devotionals
                     </a>
                 </div>
             </div>
@@ -44,43 +46,43 @@
     </div>
 </section>
 
-<!-- Testimonies Section -->
-<section class="testimonies-section bg-light">
+<!-- Testimonies Section (styles: css/testimonies.css, behaviour: js/testimonies.js) -->
+<section class="testimonies-section bg-light" aria-labelledby="tm-rail-title">
     <div class="container">
-        <div class="section-head">
-            <h2 class="display-heading">Member testimonies</h2>
-            <p>Stories of faith, transformation, and God's faithfulness.</p>
+        <div class="section-head section-head-split tm-rail-head">
+            <div>
+                <h2 class="display-heading" id="tm-rail-title">Member testimonies</h2>
+                <p>Stories of faith, transformation, and God's faithfulness.</p>
+            </div>
+            {% if recent_testimonies|length > 1 %}
+            <div class="tm-rail-nav" data-tm-nav hidden>
+                <button type="button" class="tm-rail-btn" data-tm-prev aria-controls="tm-rail" aria-label="Previous testimonies">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="tm-rail-btn" data-tm-next aria-controls="tm-rail" aria-label="Next testimonies">
+                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                </button>
+            </div>
+            {% endif %}
         </div>
 
         {% if recent_testimonies %}
-        <div id="testimoniesCarousel" class="carousel slide" data-bs-ride="carousel">
-            <div class="carousel-inner">
-                {% for t in recent_testimonies %}
-                <div class="carousel-item {% if loop.first %}active{% endif %}">
-                    {{ testimony_card(t, featured=True) }}
-                </div>
-                {% endfor %}
-            </div>
-
-            {% if recent_testimonies|length > 1 %}
-            <button class="carousel-control-prev" type="button" data-bs-target="#testimoniesCarousel" data-bs-slide="prev">
-                <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Previous testimony</span>
-            </button>
-            <button class="carousel-control-next" type="button" data-bs-target="#testimoniesCarousel" data-bs-slide="next">
-                <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Next testimony</span>
-            </button>
-            {% endif %}
-        </div>
+        <ul class="tm-rail" id="tm-rail" data-tm-rail data-tm-reveal tabindex="0" aria-label="Recent testimonies, scroll sideways for more">
+            {% for t in recent_testimonies %}
+            <li class="tm-rail__item">{{ testimony_card(t, featured=True, id_prefix='tmr') }}</li>
+            {% endfor %}
+        </ul>
         {% else %}
-        <p class="text-center text-muted">No testimonies have been shared yet.</p>
+        <p class="tm-empty">No testimonies have been shared yet.</p>
         {% endif %}
 
-        <div class="text-center mt-4">
-            <a href="{{ url_for('main.blog_testimonies') }}" class="btn btn-gold">
-                <i class="fa-solid fa-comment-dots"></i> View All Testimonies
-            </a>
+        <div class="tm-rail-foot">
+            <a href="{{ url_for('main.blog_testimonies') }}" class="btn btn-gold">Read all testimonies</a>
+            <a href="{{ url_for('main.blog_testimonies') }}#share" class="tm-link">Share your own</a>
         </div>
     </div>
 </section>
 
 {% endblock %}
+
+{% block extra_js %}<script src="{{ url_for('static', filename='js/testimonies.js') }}" defer></script>{% endblock %}

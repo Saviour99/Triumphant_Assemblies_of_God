@@ -33,15 +33,15 @@
                     <td><a class="cell-primary" href="{{ url_for('admin.newsletter_detail', campaign_id=c.id) }}" title="{{ c.subject }}">{{ c.subject }}</a>
                         {% if c.preview_text %}<span class="cell-sub">{{ c.preview_text }}</span>{% endif %}</td>
                     <td>{{ status_pill(c.status, {'draft': 'Draft', 'sending': 'Sending', 'sent': 'Sent', 'failed': 'Not sent'}.get(c.status)) }}</td>
-                    <td class="cell-muted">{{ c.author.username if c.author else '—' }}</td>
-                    <td class="num">{{ c.recipient_count if c.recipient_count is not none else '—' }}</td>
+                    <td class="cell-muted">{{ c.author.username if c.author else '–' }}</td>
+                    <td class="num">{{ c.recipient_count if c.recipient_count is not none else '–' }}</td>
                     <td class="nowrap text-end">
                         {%- if c.status == 'sent' and c.sent_at -%}{{ c.sent_at.strftime('%d %b %Y') }}<span class="cell-sub">sent</span>
                         {%- elif c.created_at -%}{{ c.created_at.strftime('%d %b %Y') }}<span class="cell-sub">created</span>{%- endif -%}
                     </td>
                 </tr>
                 {% else %}
-                {{ empty_row(5, 'fa-envelope-open-text', 'No newsletters yet', 'Write one in plain text — it is turned into a designed email with the church banner and logo.', url_for('admin.newsletter_compose'), 'Write a newsletter') }}
+                {{ empty_row(5, 'fa-envelope-open-text', 'No newsletters yet', 'Write one in plain text and it is turned into a designed email with the church banner and logo.', url_for('admin.newsletter_compose'), 'Write a newsletter') }}
                 {% endfor %}
             </tbody>
         </table>

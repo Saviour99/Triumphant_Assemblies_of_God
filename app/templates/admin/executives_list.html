@@ -1,0 +1,70 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill %}
+{% block title %}Executives - Admin{% endblock %}
+{% block page_title %}Executives{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_executives.css') }}">{% endblock %}
+
+{% block page_intro %}Church executives appear in their own section on the About page, below the leadership team: photo, full name and role only. The section stays hidden until at least one executive is shown on the website.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.executive_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add executive</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin ex-admin-table">
+            <thead><tr><th scope="col">Executive</th><th scope="col">Order</th><th scope="col">Status</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for ex in executives %}
+                <tr>
+                    <td>
+                        <div class="ex-admin-who">
+                            {% if ex.photo_filename %}
+                                {% set photo = url_for('static', filename=ex.photo_filename) %}
+                                <a href="{{ photo }}" target="_blank" rel="noopener" class="ex-admin-photo media-frame" title="Open the full photo">
+                                    <img class="media-frame__img" src="{{ photo }}" alt="Photo of {{ ex.full_name }}" width="48" height="60" loading="lazy">
+                                    <span class="media-frame__fallback ex-admin-mono" aria-hidden="true">{{ ex.initials }}</span>
+                                </a>
+                            {% else %}
+                                <span class="ex-admin-photo media-frame is-empty" aria-hidden="true"><span class="media-frame__fallback ex-admin-mono">{{ ex.initials }}</span></span>
+                            {% endif %}
+                            <div>
+                                <span class="cell-primary">{{ ex.full_name }}</span>
+                                <span class="cell-sub">{{ ex.role_title }}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="nowrap">
+                        <div class="ex-admin-order">
+                            <span class="ex-admin-order-num" title="Display order">{{ ex.display_order }}</span>
+                            <form action="{{ url_for('admin.executive_move', executive_id=ex.id, direction='up') }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet" {% if loop.first %}disabled{% endif %}><i class="fa-solid fa-arrow-up" aria-hidden="true"></i><span class="visually-hidden">Move {{ ex.full_name }} up</span></button>
+                            </form>
+                            <form action="{{ url_for('admin.executive_move', executive_id=ex.id, direction='down') }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet" {% if loop.last %}disabled{% endif %}><i class="fa-solid fa-arrow-down" aria-hidden="true"></i><span class="visually-hidden">Move {{ ex.full_name }} down</span></button>
+                            </form>
+                        </div>
+                    </td>
+                    <td class="nowrap">
+                        {% if ex.is_published %}{{ status_pill('active', 'On the website') }}{% else %}{{ status_pill('inactive', 'Hidden') }}{% endif %}
+                    </td>
+                    <td class="ex-admin-actions">
+                        <div class="row-actions">
+                            <a href="{{ url_for('admin.executive_edit', executive_id=ex.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                            <form action="{{ url_for('admin.executive_delete', executive_id=ex.id) }}" method="POST" class="confirm-delete" data-confirm-message="Remove {{ ex.full_name }} and their photo? This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(4, 'fa-user-tie', 'No executives yet', 'Add one to show the Church executives section on the About page.', url_for('admin.executive_add'), 'Add executive') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

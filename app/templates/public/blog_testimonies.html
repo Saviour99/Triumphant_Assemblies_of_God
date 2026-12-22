@@ -5,6 +5,7 @@
 {% block title %}Testimonies - Triumphant Assemblies of God (TAG){% endblock %}
 {% block page_banner_image %}img/pages/testimonies.jpg{% endblock %}
 {% block meta_description %}Read testimonies from members of Triumphant Assemblies of God about how faith and community have made a difference in their lives.{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/testimonies.css') }}">{% endblock %}
 
 {% block content %}
 
@@ -17,15 +18,63 @@
     <div class="container">
         <div class="row">
             <div class="col-lg-8">
-                <div class="row g-4">
-                    {% for t in testimonies %}
-                    <div class="col-md-6">
-                        {{ testimony_card(t) }}
+                <section class="tm-share" id="share" aria-labelledby="tm-share-title">
+                    <div class="tm-share__intro">
+                        <h2 class="tm-share__title" id="tm-share-title">Share what God has done</h2>
+                        <p>Your story could be the encouragement someone needs this week.</p>
                     </div>
+
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                    <div class="tm-share__messages" role="status">
+                        {% for category, message in messages %}
+                        <p class="tm-flash tm-flash--{{ 'ok' if category == 'success' else 'error' }}">{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    {% endwith %}
+
+                    {% if current_user.is_authenticated and current_user.full_name is defined %}
+                    <form class="tm-form" method="POST" action="{{ url_for('main.testimony_submit') }}" enctype="multipart/form-data" novalidate>
+                        {{ form.hidden_tag() }}
+                        <p class="tm-form__as">Sharing as <strong>{{ current_user.full_name }}</strong></p>
+
+                        <label class="tm-form__label" for="{{ form.testimony.id }}">Your testimony</label>
+                        {{ form.testimony(class="tm-form__textarea", rows=6, maxlength=2000, minlength=40, required=True, aria_describedby='tm-text-help') }}
+                        <p class="tm-form__help" id="tm-text-help">Between 40 and 2,000 characters. Tell it in your own words.</p>
+
+                        <label class="tm-form__label" for="{{ form.photo.id }}">Your photo <span class="tm-form__optional">optional</span></label>
+                        <div class="tm-form__photo">
+                            <div class="tm-form__preview media-frame media-frame--circle" data-tm-preview hidden><img class="media-frame__img" alt="" width="72" height="72"></div>
+                            {{ form.photo(class="tm-form__file", accept="image/jpeg,image/png,image/webp", aria_describedby='tm-photo-help') }}
+                        </div>
+                        <p class="tm-form__help" id="tm-photo-help">A photo of you, JPG, PNG or WebP, up to 3 MB. Without one we show your initials.</p>
+
+                        <div class="tm-form__consent">
+                            {{ form.consent(class="form-check-input", required=True) }}
+                            <label class="form-check-label" for="{{ form.consent.id }}">{{ form.consent.label.text }}</label>
+                        </div>
+
+                        <button type="submit" class="btn btn-gold tm-form__submit">Send for review</button>
+                        <p class="tm-form__help">The pastoral team reads every testimony before it appears here. You can follow its status on <a href="{{ url_for('auth.profile') }}#my-testimonies">your profile</a>.</p>
+                    </form>
                     {% else %}
-                    <div class="col-12"><div class="alert alert-info">No testimonies have been shared yet.</div></div>
+                    <div class="tm-share__cta">
+                        <a class="btn btn-gold" href="{{ url_for('auth.login', next=url_for('main.blog_testimonies') ~ '#share') }}">Sign in to share your testimony</a>
+                        <p class="tm-form__help">New here? <a href="{{ url_for('auth.register') }}">Create a member account</a>.</p>
+                    </div>
+                    {% endif %}
+                </section>
+
+                {% if testimonies %}
+                <div class="tm-grid" data-tm-reveal>
+                    {% for t in testimonies %}
+                        {{ testimony_card(t) }}
                     {% endfor %}
                 </div>
+                {% else %}
+                <p class="tm-empty">No testimonies have been shared yet. Yours could be the first.</p>
+                {% endif %}
             </div>
 
             <div class="col-lg-4">
@@ -36,3 +85,5 @@
 </section>
 
 {% endblock %}
+
+{% block extra_js %}<script src="{{ url_for('static', filename='js/testimonies.js') }}" defer></script>{% endblock %}

@@ -7,7 +7,7 @@ dashboard stats.
 import itertools
 import os
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from flask import (
     Blueprint, render_template, redirect, url_for, flash, request,
@@ -22,6 +22,7 @@ from werkzeug.utils import secure_filename
 from app import db, cache, limiter
 from app.decorators import admin_required, developer_required, permission_required
 from app.email_utils import send_password_reset
+from app.media import optimise_new_image, schedule_compression
 from app.forms import (
     AdminLoginForm, AdminForgotPasswordForm, AdminResetPasswordForm, AdminProfileForm,
     AdminAccountManageForm, AdminMemberForm, VideoSermonForm, AudioSermonForm,
@@ -85,7 +86,7 @@ def login():
                 return render_template('admin/login.html', form=form)
             login_user(admin)
             bind_session_to_password(admin)
-            admin.last_login_at = datetime.utcnow()
+            admin.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
             db.session.add(AdminLoginLog(admin_id=admin.id, ip_address=client_ip()))
             db.session.commit()
             now_ts = time.time()
@@ -122,7 +123,9 @@ def profile():
             os.makedirs(dest_dir, exist_ok=True)
             form.avatar.data.save(os.path.join(dest_dir, stored_name))
             previous_avatar = current_user.avatar_filename
-            current_user.avatar_filename = f"uploads/avatars/{stored_name}"
+            current_user.avatar_filename = optimise_new_image(
+                os.path.join(dest_dir, stored_name), f"uploads/avatars/{stored_name}",
+                max_px=current_app.config.get('MEDIA_AVATAR_MAX_PX'))
             if previous_avatar and previous_avatar.startswith('uploads/avatars/'):
                 _remove_static_file(previous_avatar)
 
@@ -178,11 +181,13 @@ def account_edit(account_id):
             os.makedirs(dest_dir, exist_ok=True)
             form.avatar.data.save(os.path.join(dest_dir, stored_name))
             previous_avatar = account.avatar_filename
-            account.avatar_filename = f"uploads/avatars/{stored_name}"
+            account.avatar_filename = optimise_new_image(
+                os.path.join(dest_dir, stored_name), f"uploads/avatars/{stored_name}",
+                max_px=current_app.config.get('MEDIA_AVATAR_MAX_PX'))
             if previous_avatar and previous_avatar.startswith('uploads/avatars/'):
                 _remove_static_file(previous_avatar)
 
-        account.username = sanitize_text(form.username.data)
+        account.username = sanitize_text(form.username.data, single_line=True)
         account.email = form.email.data.lower().strip()
         if form.new_password.data:
             account.set_password(form.new_password.data)
@@ -500,8 +505,20 @@ def live_stream():
 @admin_bp.route('/members')
 @permission_required('members')
 def members_list():
-    pagination = _paginate(Member.query.order_by(Member.created_at.desc()))
-    return render_template('admin/members_list.html', members=pagination.items, pagination=pagination)
+    # ?q= searches name, email, phone and Member ID (app/member_codes.py).
+    from app.member_codes import normalize_member_code
+    q = request.args.get('q', '', type=str).strip()[:100]
+    query = Member.query
+    if q:
+        like = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+        conditions = [Member.full_name.ilike(like, escape='\\'), Member.email.ilike(like, escape='\\'),
+                      Member.phone.ilike(like, escape='\\'), Member.member_code.ilike(like, escape='\\')]
+        code = normalize_member_code(q)
+        if code:
+            conditions.append(Member.member_code == code)
+        query = query.filter(db.or_(*conditions))
+    pagination = _paginate(query.order_by(Member.created_at.desc()))
+    return render_template('admin/members_list.html', members=pagination.items, pagination=pagination, q=q)
 
 
 @admin_bp.route('/members/add', methods=['GET', 'POST'])
@@ -513,15 +530,16 @@ def member_add():
             flash('A member with that email already exists.', 'danger')
         else:
             member = Member(
-                full_name=sanitize_text(form.full_name.data),
+                full_name=sanitize_text(form.full_name.data, single_line=True),
                 email=form.email.data.lower().strip(),
                 phone=form.phone.data.strip() if form.phone.data else None,
                 is_active_member=form.is_active_member.data
             )
             member.set_password(form.password.data or uuid.uuid4().hex)
             db.session.add(member)
-            db.session.commit()
-            flash('Member added.', 'success')
+            from app.member_codes import commit_new_member
+            commit_new_member(member)  # Member ID assigned on insert; retried on a code clash
+            flash(f'Member added. Member ID: {member.member_code}.', 'success')
             return redirect(url_for('admin.members_list'))
     return render_template('admin/member_form.html', form=form, member=None)
 
@@ -532,7 +550,7 @@ def member_edit(member_id):
     member = Member.query.get_or_404(member_id)
     form = AdminMemberForm(obj=member)
     if form.validate_on_submit():
-        member.full_name = sanitize_text(form.full_name.data)
+        member.full_name = sanitize_text(form.full_name.data, single_line=True)
         member.email = form.email.data.lower().strip()
         member.phone = form.phone.data.strip() if form.phone.data else None
         member.is_active_member = form.is_active_member.data
@@ -578,8 +596,8 @@ def video_sermon_add():
     form = VideoSermonForm()
     if form.validate_on_submit():
         sermon = VideoSermon(
-            title=sanitize_text(form.title.data),
-            preacher=sanitize_text(form.preacher.data),
+            title=sanitize_text(form.title.data, single_line=True),
+            preacher=sanitize_text(form.preacher.data, single_line=True),
             youtube_url=form.youtube_url.data.strip(),
             message=sanitize_text(form.message.data),
             sermon_date=form.sermon_date.data
@@ -597,8 +615,8 @@ def video_sermon_edit(sermon_id):
     sermon = VideoSermon.query.get_or_404(sermon_id)
     form = VideoSermonForm(obj=sermon)
     if form.validate_on_submit():
-        sermon.title = sanitize_text(form.title.data)
-        sermon.preacher = sanitize_text(form.preacher.data)
+        sermon.title = sanitize_text(form.title.data, single_line=True)
+        sermon.preacher = sanitize_text(form.preacher.data, single_line=True)
         sermon.youtube_url = form.youtube_url.data.strip()
         sermon.message = sanitize_text(form.message.data)
         sermon.sermon_date = form.sermon_date.data
@@ -646,10 +664,11 @@ def audio_sermon_add():
         dest_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'audio')
         os.makedirs(dest_dir, exist_ok=True)
         audio_file.save(os.path.join(dest_dir, stored_name))
+        schedule_compression(os.path.join(dest_dir, stored_name))  # background
 
         sermon = AudioSermon(
-            title=sanitize_text(form.title.data),
-            preacher=sanitize_text(form.preacher.data),
+            title=sanitize_text(form.title.data, single_line=True),
+            preacher=sanitize_text(form.preacher.data, single_line=True),
             audio_path=f"uploads/audio/{stored_name}",
             message=sanitize_text(form.message.data),
             sermon_date=form.sermon_date.data
@@ -678,6 +697,7 @@ def audio_sermon_edit(sermon_id):
             dest_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'audio')
             os.makedirs(dest_dir, exist_ok=True)
             audio_file.save(os.path.join(dest_dir, stored_name))
+            schedule_compression(os.path.join(dest_dir, stored_name))  # background
 
             old_absolute_path = os.path.join(current_app.root_path, 'static', sermon.audio_path)
             try:
@@ -688,8 +708,8 @@ def audio_sermon_edit(sermon_id):
 
             sermon.audio_path = f"uploads/audio/{stored_name}"
 
-        sermon.title = sanitize_text(form.title.data)
-        sermon.preacher = sanitize_text(form.preacher.data)
+        sermon.title = sanitize_text(form.title.data, single_line=True)
+        sermon.preacher = sanitize_text(form.preacher.data, single_line=True)
         sermon.message = sanitize_text(form.message.data)
         sermon.sermon_date = form.sermon_date.data
         db.session.commit()
@@ -733,10 +753,10 @@ def devotion_add():
     form = DevotionForm()
     if not already_posted and form.validate_on_submit():
         devotion = Devotion(
-            title=sanitize_text(form.title.data),
-            quote=sanitize_text(form.quote.data),
-            quote_theme=sanitize_text(form.quote_theme.data),
-            writer_name=sanitize_text(form.writer_name.data),
+            title=sanitize_text(form.title.data, single_line=True),
+            quote=sanitize_text(form.quote.data, single_line=True),
+            quote_theme=sanitize_text(form.quote_theme.data, single_line=True),
+            writer_name=sanitize_text(form.writer_name.data, single_line=True),
             reflection=sanitize_text(form.reflection.data),
             prayer_points=sanitize_multiline_text(form.prayer_points.data),
             declaration=sanitize_text(form.declaration.data),
@@ -788,10 +808,10 @@ def devotion_edit(devotion_id):
     devotion = Devotion.query.get_or_404(devotion_id)
     form = DevotionForm(obj=devotion)
     if form.validate_on_submit():
-        devotion.title = sanitize_text(form.title.data)
-        devotion.quote = sanitize_text(form.quote.data)
-        devotion.quote_theme = sanitize_text(form.quote_theme.data)
-        devotion.writer_name = sanitize_text(form.writer_name.data)
+        devotion.title = sanitize_text(form.title.data, single_line=True)
+        devotion.quote = sanitize_text(form.quote.data, single_line=True)
+        devotion.quote_theme = sanitize_text(form.quote_theme.data, single_line=True)
+        devotion.writer_name = sanitize_text(form.writer_name.data, single_line=True)
         devotion.reflection = sanitize_text(form.reflection.data)
         devotion.prayer_points = sanitize_multiline_text(form.prayer_points.data)
         devotion.declaration = sanitize_text(form.declaration.data)
@@ -825,7 +845,8 @@ def _save_ebook_thumbnail(file_storage):
     dest_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'ebook_thumbnails')
     os.makedirs(dest_dir, exist_ok=True)
     file_storage.save(os.path.join(dest_dir, stored_name))
-    return f"uploads/ebook_thumbnails/{stored_name}"
+    return optimise_new_image(os.path.join(dest_dir, stored_name),
+                              f"uploads/ebook_thumbnails/{stored_name}")
 
 
 def _remove_static_file(relative_path):
@@ -861,8 +882,8 @@ def ebook_add():
             thumbnail_filename = _save_ebook_thumbnail(form.thumbnail.data)
 
         ebook = Ebook(
-            title=sanitize_text(form.title.data),
-            author=sanitize_text(form.author.data),
+            title=sanitize_text(form.title.data, single_line=True),
+            author=sanitize_text(form.author.data, single_line=True),
             category=form.category.data,
             summary=sanitize_text(form.summary.data),
             file_path=file_path,
@@ -899,8 +920,8 @@ def ebook_edit(ebook_id):
             _remove_static_file(ebook.thumbnail_filename)
             ebook.thumbnail_filename = _save_ebook_thumbnail(form.thumbnail.data)
 
-        ebook.title = sanitize_text(form.title.data)
-        ebook.author = sanitize_text(form.author.data)
+        ebook.title = sanitize_text(form.title.data, single_line=True)
+        ebook.author = sanitize_text(form.author.data, single_line=True)
         ebook.category = form.category.data
         ebook.summary = sanitize_text(form.summary.data)
         db.session.commit()
@@ -1000,6 +1021,10 @@ def newsletter_subscribers_list():
 # live in their own module but register on admin_bp; import last so admin_bp
 # exists. Keep this at the bottom of the file.
 from app import admin_manage  # noqa: E402,F401
-from app import admin_newsletter  # noqa: E402,F401  (newsletter compose/send via Mailchimp)
+from app import admin_newsletter  # noqa: E402,F401  (newsletter compose/send via Resend)
 from app import admin_site_settings  # noqa: E402,F401  (developer/pastor: public site info)
 from app import admin_integrations  # noqa: E402,F401  (developer only: Resend/email credentials)
+from app import admin_phone_numbers  # noqa: E402,F401  (Messages > Phone numbers + CSV)
+from app import admin_member_import  # noqa: E402,F401  (Members > Import members from CSV/XLSX)
+from app import admin_executives  # noqa: E402,F401  (Content > Executives, About page profiles)
+from app import admin_gallery  # noqa: E402,F401  (Content > Gallery: photos + videos, every admin)
