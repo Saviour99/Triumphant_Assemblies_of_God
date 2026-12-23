@@ -2,7 +2,7 @@
 {% from "public/_page_header.html" import page_header %}
 
 {% block title %}Contact Us - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/contact.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_contact }}{% endblock %}
 {% block meta_description %}Contact Triumphant Assemblies of God at {{ church_info.address }}. Get directions, service times, or send us a message.{% endblock %}
 
 {% block content %}
@@ -105,6 +105,7 @@
               <div class="col-md-6">
                 <label for="contactPhone" class="form-label-custom">Phone Number</label>
                 <input type="tel" class="form-control form-control-custom" id="contactPhone" name="phone" placeholder="+233 20 000 0000" autocomplete="tel" />
+                <span class="field-error" id="contactPhoneError"></span>
               </div>
               <div class="col-md-6">
                 <label for="contactSubject" class="form-label-custom">Subject</label>
@@ -116,6 +117,9 @@
                   <option value="membership">Church Membership</option>
                   <option value="partnership">Partnership / Collaboration</option>
                   <option value="media">Media &amp; Press</option>
+                  {% for ministry in ministries %}
+                  <option value="{{ ministry.slug }}">{{ ministry.name }} Enquiry</option>
+                  {% endfor %}
                 </select>
                 <span class="field-error" id="contactSubjectError"></span>
               </div>

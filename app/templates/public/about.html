@@ -2,7 +2,7 @@
 {% from "public/_page_header.html" import page_header %}
 
 {% block title %}About Us - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/about.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_about }}{% endblock %}
 {% block extra_css %}{% if executives %}<link rel="stylesheet" href="{{ url_for('static', filename='css/executives.css') }}">{% endif %}{% endblock %}
 {% block meta_description %}Learn about Triumphant Assemblies of God's history, mission, and leadership team, including Senior Pastor Rev. Rexford Peprah, serving Accra, Ghana{% if church_info.founded_year %} since {{ church_info.founded_year }}{% endif %}.{% endblock %}
 
@@ -159,7 +159,7 @@
     <div class="leader-block mb-4">
       <div class="lb-inner">
         <div class="lb-photo">
-          <img src="{{ url_for('static', filename='img/pastor_main.png') }}" alt="Rev. Rexford Peprah">
+          <img src="{{ url_for('static', filename='img/pastor_about.jpg') }}" alt="Rev. Rexford Peprah">
           <div class="lb-photo-overlay"></div>
           <div class="lb-photo-badge">Rev. Rexford Peprah<small>Senior Pastor</small></div>
         </div>
@@ -211,27 +211,27 @@
       </div>
     </div>
 
-    <!-- Deacon Daniel Baah-Agyare -->
+    <!-- Deacon Yaw Eric Oppong -->
     <div class="leader-block mb-4">
       <div class="lb-inner">
         <div class="lb-photo">
-          <img src="{{ url_for('static', filename='img/deacon_daniel.jpg') }}" alt="Deacon Daniel Baah-Agyare">
+          <img src="{{ url_for('static', filename='img/deacon_eric.jpg') }}" alt="Deacon Yaw Eric Oppong">
           <div class="lb-photo-overlay"></div>
-          <div class="lb-photo-badge">Dcn. Daniel Baah-Agyare<small>Youth Ministry Liaison</small></div>
+          <div class="lb-photo-badge">Dcn. Yaw Eric Oppong<small>Children's Ministry Liaison</small></div>
         </div>
         <div class="lb-content">
-          <span class="lb-role-pill">Youth Ministry Liaison to the Church Board</span>
-          <h3 class="lb-name">Deacon Daniel Baah-Agyare</h3>
-          <p class="lb-title">Youth Ministry Liaison to the Church Board</p>
+          <span class="lb-role-pill">Children's Ministry Liaison to the Church Board</span>
+          <h3 class="lb-name">Deacon Yaw Eric Oppong</h3>
+          <p class="lb-title">Deacon of the Church Board, Children's Ministry Liaison &amp; Praise &amp; Worship Team Member</p>
           <div class="lb-tags">
-            <span class="lb-tag">Youth Ministry Liaison</span>
-            <span class="lb-tag">Professional Teacher</span>
-            <span class="lb-tag">Musician & Worship Creator</span>
+            <span class="lb-tag">Children's Ministry Liaison</span>
+            <span class="lb-tag">Praise &amp; Worship Team</span>
+            <span class="lb-tag">Recording Artist</span>
           </div>
-          <p class="lb-bio"><b><em>Deacon Daniel Baah-Agyare</em></b> is devoted to serving the church with <b>humility</b>, <b>faithfulness</b>, and <b>dedication</b>, supporting both the spiritual and administrative life of the ministry. He serves as the TAG Youth Ministry Liaison to the Church Board, strengthening communication, collaboration, and alignment between the youth ministry and church leadership. With a professional background in <b>teaching</b>, he is passionate about mentoring others, developing people, and communicating truth with <b>clarity</b>, <b>wisdom</b>, and <b>practical relevance</b>. He is married to <b><em>Grace Chantelle Ankrah</em></b>, and they are blessed with <b>two</b> children. In his leisure time, he enjoys creating <b>music</b> that inspires <b>worship</b>, <b>reflection</b>, and <b>spiritual encouragement</b>.</p>
-          <div class="lb-scripture">"Humble yourselves before the Lord, and He will lift you up." <cite>James 4:10</cite></div>
-          {% if church_info.leader_emails.deacon_youth %}
-          <a href="mailto:{{ church_info.leader_emails.deacon_youth }}" class="lb-contact">
+          <p class="lb-bio"><b><em>Deacon Yaw Eric Oppong</em></b> is a devoted servant of God, a faithful husband to <b><em>Mrs. Gladys Oppong</em></b>, and a committed leader within the TAG family. He currently serves as a Deacon on the Church Board, where he also acts as the <b>Children's Ministry Liaison Officer</b>, representing the heart and needs of the children's ministry at board level. He is also an active member of the <b>Praise &amp; Worship Team</b>, using his gift of <b>music</b> to lead God's people into His presence. Deacon Oppong came to Christ as a young adult over two decades ago, and since then has served faithfully in several roles at TAG over the years. A gifted <b>singer</b> with an album to his name, he continues to be a <b>blessing</b> and a <b>pillar of support</b> to the church's music ministry.</p>
+          <div class="lb-scripture">"As the partridge sitteth on eggs, and hatcheth them not; so he that getteth riches, and not by right, shall leave them in the midst of his days, and at his end shall be a fool." <cite>Jeremiah 17:11 (KJV)</cite></div>
+          {% if church_info.leader_emails.deacon_children %}
+          <a href="mailto:{{ church_info.leader_emails.deacon_children }}" class="lb-contact">
             <i class="fas fa-envelope" aria-hidden="true"></i> Send a Message
           </a>
           {% endif %}

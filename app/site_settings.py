@@ -46,7 +46,7 @@ SOCIAL_KEYS = [p[0] for p in SOCIAL_PLATFORMS]
 DEFAULTS = {
     'name': 'Triumphant Assemblies of God (TAG)',
     'tagline': 'A Place of Triumph, Love & Purpose',
-    'address': 'Dansoman, between Atomic and Glefe, Accra, Ghana',
+    'address': 'GPFH+9MW, Gbebu Rd, Accra, Ghana',
     'digital_address': 'GA-570-0529',
     'phone': '0501116130',
     'phone_alt': '',
@@ -54,10 +54,14 @@ DEFAULTS = {
     'email': 'triumphantag@gmail.com',
     'office_hours': 'Monday – Friday: 10:00 AM – 5:00 PM\nSaturday: 10:00 AM – 2:00 PM',
     # Literal address string per CLAUDE.md (no invented coordinates).
-    'maps_query': 'Triumphant Assemblies of God Ghana, Dansoman, between Atomic and Glefe, Accra',
+    'maps_query': 'Triumphant Assemblies Of God, GPFH+9MW, Gbebu Rd, Accra',
     # About page history: commissioned and services began 1994, formally
     # constituted 1997. (The old footer/meta "since 1998" contradicted it.)
     'founded_year': '1994',
+    # Homepage "Souls won" stat (stats-band section): plain admin-typed text,
+    # never computed/rounded — the owner types the figure exactly as they
+    # want it shown (e.g. "5,000+", "6,200+").
+    'souls_won': '5,000+',
     'giving_note': '',
     'footer_about': ('A Place of Triumph, Love & Purpose. Serving the people of Accra, Ghana, '
                      'and the nations since 1994 through the power of the Holy Spirit.'),
@@ -79,11 +83,65 @@ DEFAULTS = {
     'leader_email_pastor': '',
     'leader_email_deacon_hospitality': '',
     'leader_email_deacon_youth': '',
+    'leader_email_deacon_children': '',
     'leader_email_deaconess': '',
 }
 LEADER_EMAIL_KEYS = ['leader_email_pastor', 'leader_email_deacon_hospitality',
-                     'leader_email_deacon_youth', 'leader_email_deaconess']
+                     'leader_email_deacon_youth', 'leader_email_deacon_children',
+                     'leader_email_deaconess']
 SETTING_KEYS = list(DEFAULTS.keys())
+
+# ---- Hero / banner background images --------------------------------------
+# Same key/value `site_settings` table and row shape as DEFAULTS above (a
+# plain string value, upserted via SiteSetting/SiteSettingsLog) — but kept
+# in a separate dict, not merged into DEFAULTS/SETTING_KEYS/FIELD_LABELS,
+# because those three drive the generic developer+pastor /admin/site-settings
+# *text* form (SiteSettingsForm._form_values() iterates SETTING_KEYS
+# expecting a same-named WTForms field for each one). These are file paths
+# replaced by upload, not typed text, and owner policy is stricter here:
+# developer only (not pastor, not 'admin'), via the dedicated
+# `/admin/hero-images` page (app/admin_hero_images.py, @developer_required).
+# Defaults are the image paths every page already shipped with, so adding
+# this feature changes nothing visually until a developer uploads a
+# replacement. `ministry_detail.html`'s per-ministry banner and the e-book
+# page's banner are deliberately NOT here: the former is already
+# model-driven (Ministry.image_filename) and the latter belongs to the
+# e-book feature being built in parallel elsewhere in this repo.
+HERO_IMAGE_DEFAULTS = {
+    'hero_image_home': 'img/hero-poster.jpg',            # index.html hero poster frame
+    'hero_image_members': 'img/pages/members.jpg',        # login/register/forgot/reset/profile
+    'hero_image_blog': 'img/pages/blog.jpg',              # /blog
+    'hero_image_ministries': 'img/pages/ministries.jpg',  # /ministries listing
+    'hero_image_sermons': 'img/pages/sermons.jpg',        # /sermons
+    'hero_image_about': 'img/pages/about.jpg',            # /about
+    'hero_image_contact': 'img/pages/contact.jpg',        # /contact
+    'hero_image_giving': 'img/pages/giving.jpg',          # /offering (giving)
+    'hero_image_testimonies': 'img/pages/testimonies.jpg',  # /blog/testimonies
+    'hero_image_devotionals': 'img/pages/devotionals.jpg',  # /blog/devotionals
+    'hero_image_legal': 'img/pages/legal.jpg',            # /terms and /privacy-policy
+    'hero_image_payment': 'img/pages/payment.jpg',        # /payment-received
+    'hero_image_search': 'img/pages/search.jpg',          # /blog/search
+    'hero_image_events': 'img/pages/events.jpg',          # /events
+    'hero_image_gallery': 'img/content/congregation-worship.jpg',  # /gallery
+}
+HERO_IMAGE_LABELS = {
+    'hero_image_home': 'Homepage hero (poster behind the background video)',
+    'hero_image_members': 'Member pages (login, register, password reset, profile)',
+    'hero_image_blog': 'Blog',
+    'hero_image_ministries': 'Ministries',
+    'hero_image_sermons': 'Sermons',
+    'hero_image_about': 'About',
+    'hero_image_contact': 'Contact',
+    'hero_image_giving': 'Giving',
+    'hero_image_testimonies': 'Testimonies',
+    'hero_image_devotionals': 'Devotionals',
+    'hero_image_legal': 'Terms & Privacy Policy',
+    'hero_image_payment': 'Payment received',
+    'hero_image_search': 'Blog search',
+    'hero_image_events': 'Events',
+    'hero_image_gallery': 'Gallery',
+}
+HERO_IMAGE_KEYS = list(HERO_IMAGE_DEFAULTS.keys())
 
 FIELD_LABELS = {
     'name': 'Church name', 'tagline': 'Tagline', 'address': 'Address',
@@ -91,10 +149,11 @@ FIELD_LABELS = {
     'whatsapp': 'WhatsApp number', 'email': 'Email', 'office_hours': 'Office hours',
     'maps_query': 'Google Maps search', 'giving_note': 'Giving details',
     'footer_about': 'Footer about text', 'service_times': 'Service times',
-    'founded_year': 'Founded year',
+    'founded_year': 'Founded year', 'souls_won': 'Souls won (homepage stat)',
     'leader_email_pastor': 'Senior Pastor email',
     'leader_email_deacon_hospitality': 'Deacon of Hospitality email',
     'leader_email_deacon_youth': 'Youth Ministry Liaison email',
+    'leader_email_deacon_children': "Children's Ministry Liaison email",
     'leader_email_deaconess': 'Deaconess email',
     **{f'social_{k}': label for k, label, _, _ in SOCIAL_PLATFORMS},
 }
@@ -105,6 +164,7 @@ MAX_LENGTHS = {
     'office_hours': 500, 'maps_query': 255, 'giving_note': 1000, 'footer_about': 500,
     **{f'social_{k}': 500 for k in SOCIAL_KEYS},
     'founded_year': 4,
+    'souls_won': 40,
     **{k: 255 for k in LEADER_EMAIL_KEYS},
 }
 MAX_SERVICE_ROWS = 20
@@ -214,12 +274,14 @@ def clean_service_times(rows):
 # ============ STORAGE ============
 
 def load_raw_settings():
-    """Effective editable values: DEFAULTS overlaid with whatever is stored.
-    Not cached — the admin form reads this. Raises on DB errors."""
+    """Effective editable values: DEFAULTS (+ HERO_IMAGE_DEFAULTS) overlaid
+    with whatever is stored. Not cached — the admin forms read this. Raises
+    on DB errors."""
     from app.models import SiteSetting
     values = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
+    values.update(HERO_IMAGE_DEFAULTS)
     for row in SiteSetting.query.all():
-        if row.setting_key not in DEFAULTS:
+        if row.setting_key not in DEFAULTS and row.setting_key not in HERO_IMAGE_DEFAULTS:
             continue
         try:
             value = json.loads(row.setting_value) if row.setting_value is not None else None
@@ -264,7 +326,9 @@ def build_church_info(values):
             socials.append({'key': key, 'label': label, 'icon': icon, 'url': url})
 
     office = values.get('office_hours') or ''
+    hero_images = {k: values.get(k) or HERO_IMAGE_DEFAULTS[k] for k in HERO_IMAGE_KEYS}
     return {
+        **hero_images,
         'name': values.get('name') or DEFAULTS['name'],
         'tagline': values.get('tagline') or '',
         'address': values.get('address') or DEFAULTS['address'],
@@ -289,6 +353,7 @@ def build_church_info(values):
         'socials': socials,
         'social': social,
         'founded_year': values.get('founded_year') or '',
+        'souls_won': values.get('souls_won') or DEFAULTS['souls_won'],
         'leader_emails': {k[len('leader_email_'):]: (values.get(k) or '') for k in LEADER_EMAIL_KEYS},
     }
 
@@ -385,3 +450,34 @@ def save_settings(new_values, admin):
     db.session.commit()
     invalidate_cache()
     return changed
+
+
+def save_hero_image(key, relative_path, admin):
+    """Upsert one hero/banner image path (app/admin_hero_images.py, developer
+    only). Same row shape/audit pattern as save_settings(), kept separate
+    since these keys aren't in SETTING_KEYS (see HERO_IMAGE_DEFAULTS above).
+    Returns False (no-op) if the value didn't actually change."""
+    from datetime import datetime
+    from app.models import SiteSetting, SiteSettingsLog
+    if key not in HERO_IMAGE_DEFAULTS:
+        raise ValueError(f'Unknown hero image key: {key}')
+    current = load_raw_settings().get(key)
+    if relative_path == current:
+        return False
+    now = datetime.utcnow()
+    encoded = json.dumps(relative_path, ensure_ascii=False)
+    row = db.session.get(SiteSetting, key)
+    if row is None:
+        db.session.add(SiteSetting(setting_key=key, setting_value=encoded,
+                                   updated_at=now, updated_by_id=admin.id))
+    else:
+        row.setting_value = encoded
+        row.updated_at = now
+        row.updated_by_id = admin.id
+    db.session.add(SiteSettingsLog(
+        admin_id=admin.id, changed_at=now,
+        changed_fields=f'Hero image: {HERO_IMAGE_LABELS.get(key, key)}'[:1000],
+    ))
+    db.session.commit()
+    invalidate_cache()
+    return True

@@ -21,24 +21,24 @@
 ============================================= -->
 <section id="hero" aria-labelledby="hero-title">
     <div class="hero-media" aria-hidden="true">
-        <img class="hero-poster" src="{{ url_for('static', filename='img/hero-poster.jpg') }}" alt="" fetchpriority="high">
+        <img class="hero-poster" src="{{ url_for('static', filename=church_info.hero_image_home) }}" alt="" fetchpriority="high">
         <video class="hero-video" id="heroVideo" muted loop playsinline preload="none"
-               poster="{{ url_for('static', filename='img/hero-poster.jpg') }}"
+               poster="{{ url_for('static', filename=church_info.hero_image_home) }}"
                data-src="{{ url_for('static', filename='video/hero.mp4') }}"></video>
     </div>
     <div class="hero-shade" aria-hidden="true"></div>
 
     <div class="container hero-inner">
-        {% if live_stream and live_stream.is_live and live_stream.youtube_url %}
+        {% if live_stream and live_stream.is_live and ((live_stream.platform == 'facebook' and live_stream.facebook_url) or (live_stream.platform != 'facebook' and live_stream.youtube_url)) %}
         <a class="hero-live" href="#livestream"><span class="dot" aria-hidden="true"></span> We're live now. Join the service</a>
         {% endif %}
-        <p class="hero-place">Triumphant Assemblies of God, Dansoman, Accra</p>
+        <p class="hero-place">Triumphant Assemblies of God, Gbebu Rd, Accra</p>
         <h1 class="hero-title" id="hero-title">
             <span class="hero-line">A place of triumph,</span>
             <span class="hero-line">love and purpose.</span>
         </h1>
         <p class="hero-subtitle">
-            Spirit-filled worship, prayer and the Word, between Atomic and Glefe.
+            Spirit-filled worship, prayer and the Word, on Gbebu Road.
             {% if church_info.sunday_service %}Our Sunday {{ church_info.sunday_service.name|lower }} runs {{ church_info.sunday_service.time_display }}. {% endif %}Come as you are.
         </p>
         <div class="hero-ctas">
@@ -70,9 +70,9 @@
         <div class="row align-items-center g-4 g-lg-5">
             <div class="col-lg-5 order-lg-2">
                 <figure class="pastor-figure">
-                    <img src="{{ url_for('static', filename='img/pastor_main.png') }}"
+                    <img src="{{ url_for('static', filename='img/pastor_home.jpg') }}"
                          alt="Rev. Rexford Peprah, Senior Pastor of Triumphant Assemblies of God"
-                         width="832" height="1268" loading="lazy">
+                         width="375" height="537" loading="lazy">
                     <figcaption>
                         <strong>Rev. Rexford Peprah</strong>
                         <span>Senior Pastor</span>
@@ -106,10 +106,10 @@
 <section class="stats-band" aria-label="TAG in numbers">
     <div class="container">
         <dl class="stats-list">
-            <div><dt>Members</dt><dd><span class="stat-number" data-counter="1000">1,000</span>+</dd></div>
-            <div><dt>Years of service</dt><dd><span class="stat-number" data-counter="20">20</span>+</dd></div>
-            <div><dt>Active ministries</dt><dd><span class="stat-number" data-counter="8">8</span></dd></div>
-            <div><dt>Souls won</dt><dd><span class="stat-number" data-counter="5000">5,000</span>+</dd></div>
+            <div><dt>Members</dt><dd><span class="stat-number" data-counter="{{ members_stat }}">{{ members_stat_display }}</span>{% if not members_stat_exact %}+{% endif %}</dd></div>
+            <div><dt>Years of service</dt><dd><span class="stat-number" data-counter="{{ years_stat }}">{{ years_stat }}</span>{% if not years_stat_exact %}+{% endif %}</dd></div>
+            <div><dt>Active ministries</dt><dd><span class="stat-number" data-counter="{{ active_ministries }}">{{ active_ministries }}</span></dd></div>
+            <div><dt>Souls won</dt><dd><span class="stat-number">{{ church_info.souls_won }}</span></dd></div>
         </dl>
     </div>
 </section>
@@ -160,30 +160,20 @@
         </div>
 
         <ol class="sermon-list">
+            {% for sermon in recent_sermons %}
             <li class="sermon-row">
-                <img src="{{ url_for('static', filename='img/content/sermon-preacher-pulpit.jpg') }}" alt="" loading="lazy" width="600" height="450">
+                <img src="{{ url_for('static', filename='img/' ~ sermon.image) }}" alt="" loading="lazy" width="600" height="450">
                 <div>
-                    <h3>Faith in the Storm</h3>
-                    <p>A message about trusting God during life's challenges and uncertainties.</p>
+                    <h3>{{ sermon.title }}</h3>
+                    <p>{{ sermon.message }}</p>
                 </div>
-                <p class="sermon-row-meta">Rev. Rexford Peprah<br><time datetime="2026-05-10">May 10, 2026</time></p>
+                <p class="sermon-row-meta">{{ sermon.preacher }}<br><time datetime="{{ sermon.sermon_date.isoformat() }}">{{ sermon.sermon_date.strftime('%B %d, %Y') }}</time></p>
             </li>
-            <li class="sermon-row">
-                <img src="{{ url_for('static', filename='img/content/sermon-preacher-mic.jpg') }}" alt="" loading="lazy" width="600" height="450">
-                <div>
-                    <h3>The Power of Prayer</h3>
-                    <p>How prayer transforms lives and brings us closer to God's heart and purpose.</p>
-                </div>
-                <p class="sermon-row-meta">Rev. Rexford Peprah<br><time datetime="2026-05-17">May 17, 2026</time></p>
+            {% else %}
+            <li class="sermon-row sermon-row-empty">
+                <p>No sermons posted yet &mdash; check back soon.</p>
             </li>
-            <li class="sermon-row">
-                <img src="{{ url_for('static', filename='img/content/reading-bible-cross.jpg') }}" alt="" loading="lazy" width="600" height="450">
-                <div>
-                    <h3>Growing in Grace</h3>
-                    <p>Maturing in faith and developing a deeper relationship with Christ.</p>
-                </div>
-                <p class="sermon-row-meta">Rev. Rexford Peprah<br><time datetime="2026-05-24">May 24, 2026</time></p>
-            </li>
+            {% endfor %}
         </ol>
     </div>
 </section>
@@ -199,18 +189,12 @@
             </div>
             <div class="col-lg-8">
                 <ul class="ministry-lines">
+                    {% for ministry in preview_ministries %}
                     <li>
-                        <i class="fas fa-children" aria-hidden="true"></i>
-                        <div><h3>Children's Ministry</h3><p>Nurturing young hearts in the knowledge and love of Christ through age-appropriate programs.</p></div>
+                        <i class="fa-solid {{ ministry.icon or 'fa-hands-praying' }}" aria-hidden="true"></i>
+                        <div><h3>{{ ministry.name }}</h3><p>{{ ministry.short_description }}</p></div>
                     </li>
-                    <li>
-                        <i class="fas fa-people-group" aria-hidden="true"></i>
-                        <div><h3>Youth Ministry</h3><p>Empowering young adults to grow in faith and develop leadership skills for service.</p></div>
-                    </li>
-                    <li>
-                        <i class="fas fa-music" aria-hidden="true"></i>
-                        <div><h3>Praises &amp; Worship Team</h3><p>Leading the congregation in spirit-filled worship through music and praise.</p></div>
-                    </li>
+                    {% endfor %}
                 </ul>
             </div>
         </div>
@@ -220,7 +204,7 @@
 <!-- =============================================
      LIVE STREAM
 ============================================= -->
-{% if live_stream and live_stream.is_live and live_stream.youtube_url %}
+{% if live_stream and live_stream.is_live and ((live_stream.platform == 'facebook' and live_stream.facebook_url) or (live_stream.platform != 'facebook' and live_stream.youtube_url)) %}
 <section id="livestream">
     <div class="container">
         <div class="row align-items-center g-4 g-lg-5">
@@ -231,6 +215,22 @@
             </div>
             <div class="col-lg-7">
                 <div class="live-embed-wrap">
+                    <span class="live-platform-badge">
+                        {% if live_stream.platform == 'facebook' %}
+                        <i class="fa-brands fa-facebook" aria-hidden="true"></i> Live on Facebook
+                        {% else %}
+                        <i class="fa-brands fa-youtube" aria-hidden="true"></i> Live on YouTube
+                        {% endif %}
+                    </span>
+                    {% if live_stream.platform == 'facebook' %}
+                    <iframe
+                        src="{{ facebook_embed_url(live_stream.facebook_url) }}"
+                        title="Triumphant Assemblies of God Live Stream"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowfullscreen
+                        loading="lazy"
+                    ></iframe>
+                    {% else %}
                     <iframe
                         src="{{ youtube_embed_url(live_stream.youtube_url) }}"
                         title="Triumphant Assemblies of God Live Stream"
@@ -238,6 +238,7 @@
                         allowfullscreen
                         loading="lazy"
                     ></iframe>
+                    {% endif %}
                 </div>
             </div>
         </div>

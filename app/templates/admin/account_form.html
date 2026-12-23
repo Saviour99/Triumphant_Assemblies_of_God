@@ -17,8 +17,8 @@
         </div>
         <div>
             <div class="form-grid-2">
-                {{ field(form.username, autocomplete="off") }}
-                {{ field(form.email, autocomplete="off") }}
+                {{ field(form.username, autocomplete="off", placeholder="e.g. Ama Mensah") }}
+                {{ field(form.email, autocomplete="off", placeholder="you@example.com") }}
             </div>
             <div class="file-current">
                 {% if account.avatar_filename %}

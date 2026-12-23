@@ -572,3 +572,24 @@ def template_csv():
     buf = io.StringIO()
     csv.writer(buf).writerow(template_headers())
     return '﻿' + buf.getvalue()
+
+
+def members_export_csv(members):
+    """The symmetric counterpart to the CSV import above: every member's
+    core fields, in the same column labels used throughout this module,
+    plus the fields the import template doesn't carry (Member ID, Active,
+    Registered)."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['Member ID', 'Full name', 'Email', 'Phone', 'Date of birth', 'Active', 'Registered'])
+    for m in members:
+        writer.writerow([
+            csv_safe(m.member_code),
+            csv_safe(m.full_name),
+            csv_safe(m.email),
+            csv_safe(m.phone),
+            m.date_of_birth.isoformat() if m.date_of_birth else '',
+            'Yes' if m.is_active_member else 'No',
+            m.created_at.strftime('%Y-%m-%d') if m.created_at else '',
+        ])
+    return '﻿' + buf.getvalue()

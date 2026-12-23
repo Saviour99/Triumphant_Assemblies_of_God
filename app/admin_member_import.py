@@ -83,6 +83,17 @@ def member_import_template():
     return _csv_response(mi.template_csv(), 'member-import-template.csv')
 
 
+@admin_bp.route('/members/export.csv')
+@permission_required('members')
+def member_export_csv():
+    """Every member, every field the import can accept plus a few the
+    admin list doesn't show — the import feature's missing counterpart."""
+    from app.models import Member
+    members = Member.query.order_by(Member.full_name.asc()).all()
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%d')
+    return _csv_response(mi.members_export_csv(members), f'members-{stamp}.csv')
+
+
 @admin_bp.route('/members/import/<token>')
 @permission_required('members')
 def member_import_preview(token):

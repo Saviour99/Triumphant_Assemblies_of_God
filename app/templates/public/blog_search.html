@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% from "public/_page_header.html" import page_header %}
 {% from "public/_devotion_card.html" import devotion_card %}
-{% from "public/_ebook_card.html" import ebook_card %}
+{% from "public/_ebook_card.html" import ebook_card with context %}
 {% from "public/_testimony_card.html" import testimony_card %}
 
 {% block title %}Search {{ 'for "' + query + '" - ' if query }}Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/search.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_search }}{% endblock %}
 {% block meta_description %}Search devotionals, e-books, and testimonies on the Triumphant Assemblies of God blog.{% endblock %}
 
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/testimonies.css') }}">{% endblock %}

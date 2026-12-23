@@ -1,0 +1,36 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}{{ 'Edit' if category else 'Add' }} Category - Admin{% endblock %}
+{% block page_title %}{{ 'Edit category' if category else 'Add category' }}{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.ebook_categories_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All categories</a>{% endblock %}
+
+{% block content %}
+<form method="POST" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Category details</h2>
+            <p class="form-section-text">Shown as a filter chip on the public reading-list pages.</p>
+        </div>
+        <div>
+            {{ field(form.name) }}
+            {{ field(form.slug, optional=True, help="Leave blank to generate one from the name.") }}
+            {{ field(form.description, optional=True, rows=3) }}
+            <div class="form-grid-2">
+                {{ field(form.display_order, optional=True) }}
+            </div>
+            <div class="field form-check form-switch">
+                {{ form.is_active(class="form-check-input", id="categoryIsActive") }}
+                <label class="form-check-label" for="categoryIsActive">{{ form.is_active.label.text }}</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">{{ 'Save changes' if category else 'Add category' }}</button>
+        <a href="{{ url_for('admin.ebook_categories_list') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

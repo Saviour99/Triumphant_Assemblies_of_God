@@ -30,11 +30,12 @@ from app.forms import (
 )
 from app.models import (
     Admin, Member, VideoSermon, AudioSermon, Devotion, LiveStreamSetting, Giving, AdminLoginLog,
-    PrayerRequest, ContactMessage, NewsletterSubscriber, Ebook
+    PrayerRequest, ContactMessage, NewsletterSubscriber, Ebook, EbookCategory, EbookPurchase,
+    VolunteerApplication
 )
 from app.utils import (
     sanitize_text, sanitize_multiline_text, is_valid_audio_file, is_valid_image_file, is_valid_pdf_file,
-    get_ebooks_by_category
+    get_ebooks_by_category, smart_title_case, smart_name_case, validate_email
 )
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
@@ -287,23 +288,39 @@ def _permission_cache_key(prefix):
 
 
 def _recent_activity_feed(limit=5):
-    """Merges the most-recent Member registrations and ContactMessage
-    submissions into one reverse-chronological feed of at most `limit`
-    items TOTAL — mirrors the existing 5-item convention used by every
-    other dashboard panel. Normalized into a flat {type, id, title, detail}
-    shape consumed identically by the server-rendered dashboard template
-    and the /api/recent-activity JSON endpoint, so the two can never drift
-    (same reasoning as _dashboard_stats()). `id` is namespaced by type
-    ("registration-7" / "message-7") since Member.id and ContactMessage.id
-    are independent sequences that can collide numerically."""
+    """Merges the most-recent activity across every section the current
+    admin can see — Member registrations, ContactMessage submissions,
+    PrayerRequest submissions, VolunteerApplication signups,
+    NewsletterSubscriber signups, and completed EbookPurchases — into one
+    reverse-chronological feed of at most `limit` items TOTAL — mirrors the
+    existing 5-item convention used by every other dashboard panel.
+    Normalized into a flat {type, id, title, detail} shape consumed
+    identically by the server-rendered dashboard template and the
+    /api/recent-activity JSON endpoint, so the two can never drift (same
+    reasoning as _dashboard_stats()). `id` is namespaced by type
+    ("registration-7" / "message-7") since each model's own id is an
+    independent sequence that can collide numerically with another type's."""
     registrations = (Member.query.order_by(Member.created_at.desc()).limit(limit).all()
                      if current_user.can('members') else [])
     messages = (ContactMessage.query.order_by(ContactMessage.created_at.desc()).limit(limit).all()
                 if current_user.can('messages') else [])
+    prayers = (PrayerRequest.query.order_by(PrayerRequest.created_at.desc()).limit(limit).all()
+               if current_user.can('prayer_requests') else [])
+    volunteers = (VolunteerApplication.query.order_by(VolunteerApplication.created_at.desc()).limit(limit).all()
+                  if current_user.can('volunteer_applications') else [])
+    subscribers = (NewsletterSubscriber.query.order_by(NewsletterSubscriber.subscribed_at.desc()).limit(limit).all()
+                   if current_user.can('newsletter') else [])
+    ebook_purchases = (EbookPurchase.query.filter_by(status='completed')
+                       .order_by(EbookPurchase.created_at.desc()).limit(limit).all()
+                       if current_user.can('ebooks') else [])
 
     candidates = itertools.chain(
         (('registration', m.created_at, m) for m in registrations),
         (('message', c.created_at, c) for c in messages),
+        (('prayer', p.created_at, p) for p in prayers),
+        (('volunteer', v.created_at, v) for v in volunteers),
+        (('subscriber', s.subscribed_at, s) for s in subscribers),
+        (('ebook_purchase', e.created_at, e) for e in ebook_purchases),
     )
     top = sorted(candidates, key=lambda row: row[1], reverse=True)[:limit]
 
@@ -316,7 +333,7 @@ def _recent_activity_feed(limit=5):
                 'title': obj.full_name,
                 'detail': created_at.strftime('%d %b %Y'),
             })
-        else:
+        elif kind == 'message':
             preview = obj.message.strip()
             if len(preview) > 60:
                 preview = preview[:60].rstrip() + '…'
@@ -325,6 +342,34 @@ def _recent_activity_feed(limit=5):
                 'id': f'message-{obj.id}',
                 'title': obj.email,
                 'detail': preview,
+            })
+        elif kind == 'prayer':
+            feed.append({
+                'type': 'prayer',
+                'id': f'prayer-{obj.id}',
+                'title': obj.name,
+                'detail': obj.topic,
+            })
+        elif kind == 'volunteer':
+            feed.append({
+                'type': 'volunteer',
+                'id': f'volunteer-{obj.id}',
+                'title': obj.full_name,
+                'detail': obj.ministry.name if obj.ministry else 'Wants to serve',
+            })
+        elif kind == 'subscriber':
+            feed.append({
+                'type': 'subscriber',
+                'id': f'subscriber-{obj.id}',
+                'title': obj.email,
+                'detail': 'Subscribed to the newsletter',
+            })
+        else:  # ebook_purchase
+            feed.append({
+                'type': 'ebook_purchase',
+                'id': f'ebook_purchase-{obj.id}',
+                'title': obj.email,
+                'detail': f'Bought "{obj.ebook.title}"' if obj.ebook else 'Bought an e-book',
             })
     return feed
 
@@ -493,7 +538,9 @@ def live_stream():
     form = LiveStreamForm(obj=setting)
     if form.validate_on_submit():
         setting.is_live = form.is_live.data
+        setting.platform = form.platform.data
         setting.youtube_url = form.youtube_url.data.strip() if form.youtube_url.data else None
+        setting.facebook_url = form.facebook_url.data.strip() if form.facebook_url.data else None
         db.session.commit()
         flash('Live stream settings updated.', 'success')
         return redirect(url_for('admin.live_stream'))
@@ -530,9 +577,10 @@ def member_add():
             flash('A member with that email already exists.', 'danger')
         else:
             member = Member(
-                full_name=sanitize_text(form.full_name.data, single_line=True),
+                full_name=smart_name_case(sanitize_text(form.full_name.data, single_line=True)),
                 email=form.email.data.lower().strip(),
-                phone=form.phone.data.strip() if form.phone.data else None,
+                phone=sanitize_text(form.phone.data, single_line=True, max_length=50) or None,
+                date_of_birth=form.date_of_birth.data,
                 is_active_member=form.is_active_member.data
             )
             member.set_password(form.password.data or uuid.uuid4().hex)
@@ -550,9 +598,10 @@ def member_edit(member_id):
     member = Member.query.get_or_404(member_id)
     form = AdminMemberForm(obj=member)
     if form.validate_on_submit():
-        member.full_name = sanitize_text(form.full_name.data, single_line=True)
+        member.full_name = smart_name_case(sanitize_text(form.full_name.data, single_line=True))
         member.email = form.email.data.lower().strip()
-        member.phone = form.phone.data.strip() if form.phone.data else None
+        member.phone = sanitize_text(form.phone.data, single_line=True, max_length=50) or None
+        member.date_of_birth = form.date_of_birth.data
         member.is_active_member = form.is_active_member.data
         if form.password.data:
             member.set_password(form.password.data)
@@ -596,7 +645,7 @@ def video_sermon_add():
     form = VideoSermonForm()
     if form.validate_on_submit():
         sermon = VideoSermon(
-            title=sanitize_text(form.title.data, single_line=True),
+            title=smart_title_case(sanitize_text(form.title.data, single_line=True)),
             preacher=sanitize_text(form.preacher.data, single_line=True),
             youtube_url=form.youtube_url.data.strip(),
             message=sanitize_text(form.message.data),
@@ -615,7 +664,7 @@ def video_sermon_edit(sermon_id):
     sermon = VideoSermon.query.get_or_404(sermon_id)
     form = VideoSermonForm(obj=sermon)
     if form.validate_on_submit():
-        sermon.title = sanitize_text(form.title.data, single_line=True)
+        sermon.title = smart_title_case(sanitize_text(form.title.data, single_line=True))
         sermon.preacher = sanitize_text(form.preacher.data, single_line=True)
         sermon.youtube_url = form.youtube_url.data.strip()
         sermon.message = sanitize_text(form.message.data)
@@ -667,7 +716,7 @@ def audio_sermon_add():
         schedule_compression(os.path.join(dest_dir, stored_name))  # background
 
         sermon = AudioSermon(
-            title=sanitize_text(form.title.data, single_line=True),
+            title=smart_title_case(sanitize_text(form.title.data, single_line=True)),
             preacher=sanitize_text(form.preacher.data, single_line=True),
             audio_path=f"uploads/audio/{stored_name}",
             message=sanitize_text(form.message.data),
@@ -708,7 +757,7 @@ def audio_sermon_edit(sermon_id):
 
             sermon.audio_path = f"uploads/audio/{stored_name}"
 
-        sermon.title = sanitize_text(form.title.data, single_line=True)
+        sermon.title = smart_title_case(sanitize_text(form.title.data, single_line=True))
         sermon.preacher = sanitize_text(form.preacher.data, single_line=True)
         sermon.message = sanitize_text(form.message.data)
         sermon.sermon_date = form.sermon_date.data
@@ -821,13 +870,48 @@ def devotion_edit(devotion_id):
     return render_template('admin/devotion_form.html', form=form, devotion=devotion)
 
 
-# ============ E-BOOKS (Worship / Leadership reading lists) ============
+# ============ E-BOOKS (admin-managed reading-list categories) ============
 
 @admin_bp.route('/ebooks')
 @permission_required('ebooks')
 def ebooks_list():
-    ebooks = Ebook.query.order_by(Ebook.category.asc(), Ebook.title.asc()).all()
+    ebooks = (Ebook.query.outerjoin(EbookCategory)
+              .order_by(EbookCategory.display_order.asc(), Ebook.title.asc())
+              .all())
     return render_template('admin/ebooks_list.html', ebooks=ebooks)
+
+
+@admin_bp.route('/ebooks/purchases')
+@permission_required('ebooks')
+def ebook_purchases_list():
+    status_filter = request.args.get('status')
+
+    query = EbookPurchase.query
+    if status_filter:
+        query = query.filter_by(status=status_filter)
+    filtered_total = query.join(Ebook, EbookPurchase.ebook_id == Ebook.id).with_entities(
+        func.coalesce(func.sum(Ebook.price_ghs), 0)
+    ).scalar() or 0
+    pagination = _paginate(query.order_by(EbookPurchase.created_at.desc()))
+    purchases = pagination.items
+
+    return render_template(
+        'admin/ebook_purchases_list.html',
+        purchases=purchases,
+        pagination=pagination,
+        status_filter=status_filter,
+        filtered_total=filtered_total,
+    )
+
+
+def _active_category_choices():
+    """(id, name) choices for EbookForm.category_id, read fresh on every
+    request (never hardcoded) so an admin-added category shows up
+    immediately. Includes the book's own current category even if it was
+    since deactivated, so editing an older ebook doesn't silently lose it."""
+    rows = (EbookCategory.query.filter_by(is_active=True)
+            .order_by(EbookCategory.display_order.asc(), EbookCategory.id.asc()).all())
+    return [(c.id, c.name) for c in rows]
 
 
 def _save_ebook_file(file_storage):
@@ -862,10 +946,26 @@ def _remove_static_file(relative_path):
         current_app.logger.warning(f'Could not remove file: {absolute_path}')
 
 
+def _apply_ebook_pricing(ebook, form):
+    """Shared is_free/price_ghs handling for add + edit. Returns an error
+    message (and leaves `ebook` unchanged) if a paid book has no price;
+    None on success. Manual check rather than a WTForms cross-field
+    validator — same convention as MinistryForm's post-submit checks."""
+    ebook.is_free = bool(form.is_free.data)
+    if ebook.is_free:
+        ebook.price_ghs = None
+        return None
+    if form.price_ghs.data is None:
+        return 'Enter a price, or tick "Free to download".'
+    ebook.price_ghs = form.price_ghs.data
+    return None
+
+
 @admin_bp.route('/ebooks/add', methods=['GET', 'POST'])
 @permission_required('ebooks')
 def ebook_add():
     form = EbookForm()
+    form.category_id.choices = _active_category_choices()
     if form.validate_on_submit():
         file_path = None
         if form.file.data:
@@ -884,14 +984,19 @@ def ebook_add():
         ebook = Ebook(
             title=sanitize_text(form.title.data, single_line=True),
             author=sanitize_text(form.author.data, single_line=True),
-            category=form.category.data,
+            category_id=form.category_id.data,
             summary=sanitize_text(form.summary.data),
             file_path=file_path,
             thumbnail_filename=thumbnail_filename
         )
+        pricing_error = _apply_ebook_pricing(ebook, form)
+        if pricing_error:
+            flash(pricing_error, 'danger')
+            return render_template('admin/ebook_form.html', form=form)
         db.session.add(ebook)
         db.session.commit()
-        cache.delete_memoized(get_ebooks_by_category, ebook.category)
+        if ebook.category_ref:
+            cache.delete_memoized(get_ebooks_by_category, ebook.category_ref.slug)
         flash('E-book added.', 'success')
         return redirect(url_for('admin.ebooks_list'))
     return render_template('admin/ebook_form.html', form=form)
@@ -902,7 +1007,12 @@ def ebook_add():
 def ebook_edit(ebook_id):
     ebook = Ebook.query.get_or_404(ebook_id)
     form = EbookForm(obj=ebook)
-    old_category = ebook.category
+    form.category_id.choices = _active_category_choices()
+    if ebook.category_id and ebook.category_id not in dict(form.category_id.choices):
+        # The book's own (deactivated) category — keep it selectable so
+        # editing doesn't silently reassign it.
+        form.category_id.choices.append((ebook.category_id, f'{ebook.category_ref.name} (inactive)'))
+    old_category_slug = ebook.category_ref.slug if ebook.category_ref else None
     if form.validate_on_submit():
         if form.file.data:
             if not is_valid_pdf_file(form.file.data):
@@ -922,12 +1032,19 @@ def ebook_edit(ebook_id):
 
         ebook.title = sanitize_text(form.title.data, single_line=True)
         ebook.author = sanitize_text(form.author.data, single_line=True)
-        ebook.category = form.category.data
+        ebook.category_id = form.category_id.data
         ebook.summary = sanitize_text(form.summary.data)
+        pricing_error = _apply_ebook_pricing(ebook, form)
+        if pricing_error:
+            db.session.rollback()
+            flash(pricing_error, 'danger')
+            return render_template('admin/ebook_form.html', form=form, ebook=ebook)
         db.session.commit()
-        cache.delete_memoized(get_ebooks_by_category, old_category)
-        if ebook.category != old_category:
-            cache.delete_memoized(get_ebooks_by_category, ebook.category)
+        new_category_slug = ebook.category_ref.slug if ebook.category_ref else None
+        if old_category_slug:
+            cache.delete_memoized(get_ebooks_by_category, old_category_slug)
+        if new_category_slug and new_category_slug != old_category_slug:
+            cache.delete_memoized(get_ebooks_by_category, new_category_slug)
         flash('E-book updated.', 'success')
         return redirect(url_for('admin.ebooks_list'))
     return render_template('admin/ebook_form.html', form=form, ebook=ebook)
@@ -937,12 +1054,22 @@ def ebook_edit(ebook_id):
 @permission_required('ebooks')
 def ebook_delete(ebook_id):
     ebook = Ebook.query.get_or_404(ebook_id)
-    category = ebook.category
+    # A paid ebook with purchase history is referenced by ebook_purchases
+    # (FK), so it's never hard-deleted — same rule as a Member with
+    # donation history (CLAUDE.md data-safety: soft-delete anything that
+    # might be referenced elsewhere). Unpublish it instead by clearing the
+    # file, or mark it free, rather than deleting the row.
+    if ebook.purchases.count():
+        flash('This e-book has purchase history and can\'t be deleted. '
+              'Remove its PDF file instead if you want to stop distributing it.', 'danger')
+        return redirect(url_for('admin.ebooks_list'))
+    category_slug = ebook.category_ref.slug if ebook.category_ref else None
     _remove_static_file(ebook.file_path)
     _remove_static_file(ebook.thumbnail_filename)
     db.session.delete(ebook)
     db.session.commit()
-    cache.delete_memoized(get_ebooks_by_category, category)
+    if category_slug:
+        cache.delete_memoized(get_ebooks_by_category, category_slug)
     flash('E-book deleted.', 'success')
     return redirect(url_for('admin.ebooks_list'))
 
@@ -989,21 +1116,74 @@ def giving_list():
 
 
 # ============ PRAYER REQUESTS / CONTACT MESSAGES / NEWSLETTER ============
-# Read-only views of what the public site collects — previously had no
-# admin visibility at all.
+# These started as read-only views of what the public site collects —
+# is_handled/delete below closed the gap (nothing to triage or clear out).
+
+def _handled_filter(query, model):
+    status_filter = request.args.get('status')
+    if status_filter == 'handled':
+        return query.filter(model.is_handled.is_(True)), status_filter
+    if status_filter == 'unhandled':
+        return query.filter(model.is_handled.is_(False)), status_filter
+    return query, None
+
 
 @admin_bp.route('/prayer-requests')
 @permission_required('prayer_requests')
 def prayer_requests_list():
-    pagination = _paginate(PrayerRequest.query.order_by(PrayerRequest.created_at.desc()))
-    return render_template('admin/prayer_requests_list.html', requests=pagination.items, pagination=pagination)
+    query, status_filter = _handled_filter(PrayerRequest.query, PrayerRequest)
+    pagination = _paginate(query.order_by(PrayerRequest.created_at.desc()))
+    return render_template('admin/prayer_requests_list.html', requests=pagination.items,
+                           pagination=pagination, status_filter=status_filter)
+
+
+@admin_bp.route('/prayer-requests/<int:request_id>/toggle-handled', methods=['POST'])
+@permission_required('prayer_requests')
+def prayer_request_toggle_handled(request_id):
+    pr = PrayerRequest.query.get_or_404(request_id)
+    pr.is_handled = not pr.is_handled
+    db.session.commit()
+    flash('Marked as prayed for.' if pr.is_handled else 'Marked as not yet prayed for.', 'success')
+    return redirect(safe_next_url(request.form.get('next')) or url_for('admin.prayer_requests_list'))
+
+
+@admin_bp.route('/prayer-requests/<int:request_id>/delete', methods=['POST'])
+@permission_required('prayer_requests')
+def prayer_request_delete(request_id):
+    pr = PrayerRequest.query.get_or_404(request_id)
+    db.session.delete(pr)
+    db.session.commit()
+    flash('Prayer request deleted.', 'success')
+    return redirect(safe_next_url(request.form.get('next')) or url_for('admin.prayer_requests_list'))
 
 
 @admin_bp.route('/messages')
 @permission_required('messages')
 def messages_list():
-    pagination = _paginate(ContactMessage.query.order_by(ContactMessage.created_at.desc()))
-    return render_template('admin/messages_list.html', messages=pagination.items, pagination=pagination)
+    query, status_filter = _handled_filter(ContactMessage.query, ContactMessage)
+    pagination = _paginate(query.order_by(ContactMessage.created_at.desc()))
+    return render_template('admin/messages_list.html', messages=pagination.items,
+                           pagination=pagination, status_filter=status_filter)
+
+
+@admin_bp.route('/messages/<int:message_id>/toggle-handled', methods=['POST'])
+@permission_required('messages')
+def message_toggle_handled(message_id):
+    msg = ContactMessage.query.get_or_404(message_id)
+    msg.is_handled = not msg.is_handled
+    db.session.commit()
+    flash('Marked as handled.' if msg.is_handled else 'Marked as not yet handled.', 'success')
+    return redirect(safe_next_url(request.form.get('next')) or url_for('admin.messages_list'))
+
+
+@admin_bp.route('/messages/<int:message_id>/delete', methods=['POST'])
+@permission_required('messages')
+def message_delete(message_id):
+    msg = ContactMessage.query.get_or_404(message_id)
+    db.session.delete(msg)
+    db.session.commit()
+    flash('Message deleted.', 'success')
+    return redirect(safe_next_url(request.form.get('next')) or url_for('admin.messages_list'))
 
 
 @admin_bp.route('/newsletter-subscribers')
@@ -1017,14 +1197,52 @@ def newsletter_subscribers_list():
                            **newsletter_panel_context())
 
 
+@admin_bp.route('/newsletter-subscribers/add', methods=['POST'])
+@permission_required('newsletter')
+def newsletter_subscriber_add():
+    email = sanitize_text(request.form.get('email', ''), single_line=True, max_length=255).lower()
+    if not email or not validate_email(email):
+        flash('Enter a valid, deliverable email address.', 'danger')
+    elif NewsletterSubscriber.query.filter_by(email=email).first():
+        flash('That email is already subscribed.', 'danger')
+    else:
+        db.session.add(NewsletterSubscriber(email=email))
+        try:
+            db.session.commit()
+            flash(f'Added {email} to the newsletter list.', 'success')
+        except IntegrityError:
+            # Two admins adding the same email at once raced past the
+            # check above — newsletter_subscribers.email is DB-UNIQUE, the
+            # real guardrail (same pattern as devotion_add's race guard).
+            db.session.rollback()
+            flash('That email is already subscribed.', 'danger')
+    return redirect(url_for('admin.newsletter_subscribers_list'))
+
+
+@admin_bp.route('/newsletter-subscribers/<int:subscriber_id>/delete', methods=['POST'])
+@permission_required('newsletter')
+def newsletter_subscriber_delete(subscriber_id):
+    sub = NewsletterSubscriber.query.get_or_404(subscriber_id)
+    db.session.delete(sub)
+    db.session.commit()
+    flash('Subscriber removed.', 'success')
+    return redirect(url_for('admin.newsletter_subscribers_list'))
+
+
 # Account management (add/access/activate), testimonies and events routes
 # live in their own module but register on admin_bp; import last so admin_bp
 # exists. Keep this at the bottom of the file.
 from app import admin_manage  # noqa: E402,F401
 from app import admin_newsletter  # noqa: E402,F401  (newsletter compose/send via Resend)
 from app import admin_site_settings  # noqa: E402,F401  (developer/pastor: public site info)
+from app import admin_hero_images  # noqa: E402,F401  (developer only: hero/banner background images)
 from app import admin_integrations  # noqa: E402,F401  (developer only: Resend/email credentials)
 from app import admin_phone_numbers  # noqa: E402,F401  (Messages > Phone numbers + CSV)
 from app import admin_member_import  # noqa: E402,F401  (Members > Import members from CSV/XLSX)
 from app import admin_executives  # noqa: E402,F401  (Content > Executives, About page profiles)
+from app import admin_ministries  # noqa: E402,F401  (Content > Ministries, public /ministries page)
 from app import admin_gallery  # noqa: E402,F401  (Content > Gallery: photos + videos, every admin)
+from app import admin_ebook_categories  # noqa: E402,F401  (E-books > Manage categories)
+from app import admin_sms  # noqa: E402,F401  (People > Bulk SMS, via Vynfy)
+from app import admin_married_couples  # noqa: E402,F401  (People > Married couples, anniversary SMS)
+from app import admin_volunteers  # noqa: E402,F401  (People > Volunteer applications, from /volunteer)

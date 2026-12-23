@@ -1,0 +1,78 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill %}
+{% block title %}Ministries - Admin{% endblock %}
+{% block page_title %}Ministries{% endblock %}
+{# Reuses the executives list styling (same thumbnail/order/actions shapes) rather than inventing a new one. #}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_executives.css') }}">{% endblock %}
+
+{% block page_intro %}Ministries appear on the public /ministries page in this order; each gets its own "know more" page at /ministries/&lt;slug&gt;. The page stays hidden until at least one ministry is published.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.ministry_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add ministry</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin ex-admin-table">
+            <thead><tr><th scope="col">Ministry</th><th scope="col">Slug</th><th scope="col">Order</th><th scope="col">Status</th><th scope="col">Interested members</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for m in ministries %}
+                <tr>
+                    <td>
+                        <div class="ex-admin-who">
+                            {% if m.image_filename %}
+                                {% set photo = url_for('static', filename=m.image_filename) %}
+                                <a href="{{ photo }}" target="_blank" rel="noopener" class="ex-admin-photo media-frame" title="Open the full image">
+                                    <img class="media-frame__img" src="{{ photo }}" alt="Image for {{ m.name }}" width="48" height="60" loading="lazy">
+                                    <span class="media-frame__fallback ex-admin-mono" aria-hidden="true"><i class="fa-solid {{ m.icon or 'fa-hands-praying' }}" aria-hidden="true"></i></span>
+                                </a>
+                            {% else %}
+                                <span class="ex-admin-photo media-frame is-empty" aria-hidden="true"><span class="media-frame__fallback ex-admin-mono"><i class="fa-solid {{ m.icon or 'fa-hands-praying' }}" aria-hidden="true"></i></span></span>
+                            {% endif %}
+                            <div>
+                                <span class="cell-primary">{{ m.name }}</span>
+                                <span class="cell-sub">{{ m.short_description }}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="nowrap"><code>{{ m.slug }}</code></td>
+                    <td class="nowrap">
+                        <div class="ex-admin-order">
+                            <span class="ex-admin-order-num" title="Display order">{{ m.display_order }}</span>
+                            <form action="{{ url_for('admin.ministry_move', ministry_id=m.id, direction='up') }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet" {% if loop.first %}disabled{% endif %}><i class="fa-solid fa-arrow-up" aria-hidden="true"></i><span class="visually-hidden">Move {{ m.name }} up</span></button>
+                            </form>
+                            <form action="{{ url_for('admin.ministry_move', ministry_id=m.id, direction='down') }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet" {% if loop.last %}disabled{% endif %}><i class="fa-solid fa-arrow-down" aria-hidden="true"></i><span class="visually-hidden">Move {{ m.name }} down</span></button>
+                            </form>
+                        </div>
+                    </td>
+                    <td class="nowrap">
+                        {% if m.is_published %}{{ status_pill('active', 'Published') }}{% else %}{{ status_pill('inactive', 'Hidden') }}{% endif %}
+                    </td>
+                    <td class="nowrap">
+                        <a href="{{ url_for('admin.ministry_members', ministry_id=m.id) }}" class="btn btn-sm btn-admin-quiet">
+                            {{ member_counts.get(m.id, 0) }} member{{ 's' if member_counts.get(m.id, 0) != 1 }}
+                        </a>
+                    </td>
+                    <td class="ex-admin-actions">
+                        <div class="row-actions">
+                            <a href="{{ url_for('main.ministry_detail', slug=m.slug) }}" target="_blank" rel="noopener" class="btn btn-sm btn-admin-quiet">View</a>
+                            <a href="{{ url_for('admin.ministry_edit', ministry_id=m.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                            <form action="{{ url_for('admin.ministry_delete', ministry_id=m.id) }}" method="POST" class="confirm-delete" data-confirm-message="Remove {{ m.name }} and its image? This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(6, 'fa-hands-holding-child', 'No ministries yet', 'Add one to show it on the public Ministries page.', url_for('admin.ministry_add'), 'Add ministry') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

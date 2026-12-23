@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "public/_page_header.html" import page_header %}
 {% block title %}My Profile - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/members.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_members }}{% endblock %}
 
 {% block content %}
 {% call page_header(self.page_banner_image()) %}
@@ -28,6 +28,7 @@
 
                     <form method="POST" enctype="multipart/form-data" novalidate class="mb-3 d-none" id="avatarUploadForm">
                         {{ form.hidden_tag() }}
+                        <input type="hidden" name="form_name" value="avatar">
                         {{ form.avatar(class="form-control form-control-sm mb-2") }}
                         {% for error in form.avatar.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
                         <button type="submit" class="btn-gold-sm w-100">Update Photo</button>
@@ -38,7 +39,18 @@
                     {% if member.member_code %}<p class="mb-1 text-start"><i class="fa-solid fa-id-card" aria-hidden="true"></i> Member ID: <strong class="member-code">{{ member.member_code }}</strong></p>{% endif %}
                     <p class="mb-1 text-start"><i class="fa-solid fa-envelope" aria-hidden="true"></i> {{ member.email }}</p>
                     <p class="mb-1 text-start"><i class="fa-solid fa-phone" aria-hidden="true"></i> {{ member.phone or 'Not provided' }}</p>
+                    <p class="mb-1 text-start"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i> {{ member.date_of_birth.strftime('%d %B %Y') if member.date_of_birth else 'Birthday not provided' }}</p>
                     <p class="mb-3 text-start"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Member since {{ member.created_at.strftime('%d %B %Y') }}</p>
+
+                    <form method="POST" novalidate class="mb-3 text-start" id="detailsForm">
+                        {{ details_form.hidden_tag() }}
+                        <input type="hidden" name="form_name" value="details">
+                        <label class="form-label-custom small" for="{{ details_form.date_of_birth.id }}">{{ 'Update' if member.date_of_birth else 'Add' }} date of birth</label>
+                        {{ details_form.date_of_birth(class="form-control form-control-sm mb-2") }}
+                        {% for error in details_form.date_of_birth.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                        <button type="submit" class="btn-gold-sm w-100">Save</button>
+                    </form>
+
                     <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn-primary-gold">Logout</button>

@@ -18,6 +18,7 @@
                 {{ field(form.email, autocomplete="off") }}
                 {{ field(form.phone, optional=True, autocomplete="off") }}
             </div>
+            {{ field(form.date_of_birth, optional=True, help="Used only for the birthday SMS.") }}
         </div>
     </div>
 

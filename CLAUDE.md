@@ -1,7 +1,7 @@
 # Triumphant Assemblies of God — Church Management System
 
 Public church website + admin dashboard for Triumphant Assemblies of God
-Ghana (Accra, Dansoman, between Atomic and Glefe).
+Ghana (Accra, Gbebu Rd).
 
 ## Tech stack (authoritative — not Django)
 
@@ -313,6 +313,36 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
       CSP) or `<video controls preload="none" poster>`, empty states,
       paging per section; listed in `sitemap.xml`. Tests:
       `tests/test_gallery.py`.
+- [x] Member SMS via Vynfy (`app/vynfy_client.py::send_sms`,
+      `app/sms_notifications.py`): welcome text sent best-effort right
+      after registration (`app/auth.py::register`); admin **Bulk SMS**
+      (section key `sms_broadcast`, People group, `/admin/sms` compose →
+      confirm → send, `app/admin_sms.py`) to every Member with a usable
+      phone number; and a daily birthday text to members whose
+      `Member.date_of_birth` matches today, guarded against double-sending
+      by `Member.last_birthday_sms_sent_date`. The birthday send is a
+      Flask CLI command, **not** an in-process scheduler (multiple
+      Gunicorn workers would each fire it) — an operator must add a cron
+      entry, e.g.:
+      `0 7 * * * cd /path/to/project && /path/to/venv/bin/flask sms send-birthdays`
+      Nothing inside the app process triggers it on its own. `Member.
+      date_of_birth` is optional, collected at registration or later from
+      the member's own profile page, or set by an admin on the member
+      form.
+- [x] Married-couple anniversary SMS, same shape as the birthday SMS
+      above: admin **Married couples** (section key `married_couples`,
+      People group, `/admin/married-couples` add/edit/delete,
+      `app/admin_married_couples.py`) is pure data entry — husband/wife
+      name + phone, wedding date — for couples added "at any time" per
+      the owner; model `MarriedCouple` (`app/models.py`). A daily
+      `flask sms send-anniversaries` command (also in `app/
+      sms_notifications.py`, same `sms_cli` AppGroup as send-birthdays)
+      finds couples whose `wedding_date` month/day matches today and
+      sends two separate texts — one to `husband_phone`, one to
+      `wife_phone` — guarded against double-sending by `MarriedCouple.
+      last_anniversary_sms_sent_date`. Also **not** an in-process
+      scheduler — needs its own cron entry, e.g.:
+      `0 10 * * * cd /path/to/project && /path/to/venv/bin/flask sms send-anniversaries`
 
 ## Media compression (`app/media.py`)
 
@@ -352,7 +382,8 @@ skipped with a warning). ffprobe is never needed.
 
 ## Location
 
-"Triumphant Assemblies of God Ghana" — Dansoman, between Atomic and Glefe,
-Accra, Ghana. Used as the literal address string for the contact-page map
+"Triumphant Assemblies of God Ghana" — GPFH+9MW, Gbebu Rd, Accra, Ghana
+(owner-confirmed; corrects the earlier "Dansoman, between Atomic and
+Glefe" text). Used as the literal address string for the contact-page map
 and directions link (`app/templates/public/contact.html`) — don't invent
 lat/lng coordinates for it.

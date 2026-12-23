@@ -71,6 +71,7 @@ class SiteSettingsForm(FlaskForm):
     footer_about = TextAreaField('Footer about text', validators=[Optional(), _len('footer_about')])
     founded_year = StringField('Founded year', validators=[
         Optional(), Regexp(r'^(1[89]\d\d|20\d\d)$', message='Enter a four-digit year, e.g. 1994.')])
+    souls_won = StringField('Souls won', validators=[Optional(), _len('souls_won')])
 
     address = StringField('Address', validators=[DataRequired(), _len('address')])
     digital_address = StringField('Digital address (GhanaPost GPS)',
@@ -101,6 +102,8 @@ class SiteSettingsForm(FlaskForm):
         Optional(), Email(), _len('leader_email_deacon_hospitality')])
     leader_email_deacon_youth = StringField('Youth Ministry Liaison', validators=[
         Optional(), Email(), _len('leader_email_deacon_youth')])
+    leader_email_deacon_children = StringField("Children's Ministry Liaison", validators=[
+        Optional(), Email(), _len('leader_email_deacon_children')])
     leader_email_deaconess = StringField("Deaconess & Women's Ministry Liaison", validators=[
         Optional(), Email(), _len('leader_email_deaconess')])
 

@@ -662,6 +662,24 @@ body.admin-body {
 }
 .field { margin-bottom: 18px; }
 .field:last-child { margin-bottom: 0; }
+.password-field-wrap { position: relative; }
+.password-field-wrap .form-control { padding-right: 40px; }
+.password-toggle-btn {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    padding: 4px;
+    line-height: 1;
+    font-size: 0.9375rem;
+    color: var(--muted);
+    cursor: pointer;
+}
+.password-toggle-btn:hover,
+.password-toggle-btn:focus-visible { color: var(--royal-blue); }
+.password-toggle-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
 .field-optional {
     font-weight: 400;
     color: var(--muted);

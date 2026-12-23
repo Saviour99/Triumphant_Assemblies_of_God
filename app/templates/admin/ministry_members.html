@@ -1,0 +1,39 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row %}
+{% from "admin/_phone_links.html" import phone_links %}
+{% block title %}{{ ministry.name }} members - Admin{% endblock %}
+{% block page_title %}{{ ministry.name }}: interested members{% endblock %}
+
+{% block page_intro %}{{ members | length }} active member{{ 's' if members | length != 1 }} chose this ministry at registration.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.ministries_list') }}" class="btn btn-admin-quiet"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to ministries</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Phone</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Joined</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in members %}
+                <tr>
+                    <td><a href="{{ url_for('admin.member_profile', member_id=m.id) }}" class="cell-primary">{{ m.full_name | title }}</a></td>
+                    <td class="nowrap">{{ phone_links(m.phone) }}</td>
+                    <td>{{ m.email }}</td>
+                    <td class="nowrap">{{ m.created_at.strftime('%d %b %Y') }}</td>
+                </tr>
+                {% else %}
+                {{ empty_row(4, 'fa-hands-praying', 'No members yet', 'No one has chosen ' + ministry.name + ' at registration yet.') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

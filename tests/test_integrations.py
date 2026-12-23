@@ -202,3 +202,75 @@ def test_send_test_email_failure_redacts(app, dev):
     page = r.data.decode()
     assert FAKE_KEY not in page
     assert 'Send failed' in page and '[redacted]' in page
+
+
+# ------------------------------------------------------------- reCAPTCHA ---
+# Storage slot only (no verification wired into any form). Mirrors the
+# existing Paystack/Resend/Vynfy pattern: site key is public (shown in full,
+# never masked); secret key is masked like every other secret.
+
+RECAPTCHA_SITE = '6Lc' + 'S' * 37
+RECAPTCHA_SECRET = '6Lc' + 's' * 37
+
+
+def test_recaptcha_fields_visible_to_developer(dev):
+    page = dev.get('/admin/integrations').data.decode()
+    assert 'Security: reCAPTCHA' in page
+    assert 'reCAPTCHA site key' in page
+    assert 'reCAPTCHA secret key' in page
+
+
+@pytest.mark.parametrize('role', ['pastor', 'admin'])
+def test_recaptcha_fields_not_reachable_by_pastor_or_admin(app, role):
+    # The whole /admin/integrations page (and hence these fields) is
+    # @developer_required; confirms the new fields inherit that, same as
+    # test_pastor_and_admin_forbidden above.
+    c = _login(app, role)
+    assert c.get('/admin/integrations').status_code == 403
+
+
+def test_recaptcha_save_masks_secret_shows_site_key_plain(app, dev):
+    r = _save(dev, recaptcha_site_key=RECAPTCHA_SITE, recaptcha_secret_key=RECAPTCHA_SECRET)
+    assert r.status_code == 302
+
+    site_row = IntegrationSetting.query.filter_by(setting_key='RECAPTCHA_SITE_KEY').one()
+    assert site_row.is_secret is False
+    assert RECAPTCHA_SITE not in site_row.value_encrypted
+    secret_row = IntegrationSetting.query.filter_by(setting_key='RECAPTCHA_SECRET_KEY').one()
+    assert secret_row.is_secret is True
+    assert RECAPTCHA_SECRET not in secret_row.value_encrypted
+
+    assert integ.get_integration('RECAPTCHA_SITE_KEY') == RECAPTCHA_SITE
+    assert integ.get_integration('RECAPTCHA_SECRET_KEY') == RECAPTCHA_SECRET
+
+    page = dev.get('/admin/integrations').data.decode()
+    assert RECAPTCHA_SITE in page          # public key: shown in full, not masked
+    assert RECAPTCHA_SECRET not in page    # secret key: never rendered back
+    assert '••••' in page
+
+    logs = {l.setting_key: l.action for l in IntegrationSettingLog.query.all()}
+    assert logs == {'RECAPTCHA_SITE_KEY': 'saved', 'RECAPTCHA_SECRET_KEY': 'saved'}
+    assert all(l.admin_id is not None for l in IntegrationSettingLog.query.all())
+
+
+def test_recaptcha_blank_secret_keeps_current_value(app, dev):
+    _save(dev, recaptcha_secret_key=RECAPTCHA_SECRET)
+    _save(dev, recaptcha_secret_key='', recaptcha_site_key=RECAPTCHA_SITE)
+    assert integ.get_integration('RECAPTCHA_SECRET_KEY') == RECAPTCHA_SECRET
+    assert integ.get_integration('RECAPTCHA_SITE_KEY') == RECAPTCHA_SITE
+
+
+def test_recaptcha_remove_saved_key_is_audited(app, dev):
+    _save(dev, recaptcha_secret_key=RECAPTCHA_SECRET)
+    r = dev.post('/admin/integrations/remove', data={'key': 'RECAPTCHA_SECRET_KEY'})
+    assert r.status_code == 302
+    assert IntegrationSetting.query.filter_by(setting_key='RECAPTCHA_SECRET_KEY').first() is None
+    assert integ.get_integration('RECAPTCHA_SECRET_KEY') is None
+    assert IntegrationSettingLog.query.filter_by(
+        setting_key='RECAPTCHA_SECRET_KEY', action='removed').count() == 1
+
+
+def test_recaptcha_invalid_secret_rejected(app, dev):
+    r = _save(dev, recaptcha_secret_key='bad key with spaces')
+    assert r.status_code == 200
+    assert IntegrationSetting.query.filter_by(setting_key='RECAPTCHA_SECRET_KEY').first() is None

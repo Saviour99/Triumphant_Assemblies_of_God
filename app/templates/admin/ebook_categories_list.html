@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill %}
+{% block title %}E-book Categories - Admin{% endblock %}
+{% block page_title %}E-book categories{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.ebooks_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All e-books</a> &middot; Categories shown here appear as filter chips on the public reading-list pages, in this order.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.ebook_category_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add category</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">Name</th><th scope="col">Slug</th><th scope="col">Order</th><th scope="col">Books</th><th scope="col">Status</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for c in categories %}
+                <tr>
+                    <td><span class="cell-primary">{{ c.name }}</span>{% if c.description %}<span class="cell-sub">{{ c.description }}</span>{% endif %}</td>
+                    <td class="nowrap"><code>{{ c.slug }}</code></td>
+                    <td class="nowrap">{{ c.display_order }}</td>
+                    <td class="nowrap">{{ c.ebooks.count() }}</td>
+                    <td class="nowrap">
+                        {% if c.is_active %}{{ status_pill('active', 'Shown') }}{% else %}{{ status_pill('inactive', 'Hidden') }}{% endif %}
+                    </td>
+                    <td class="ex-admin-actions">
+                        <div class="row-actions">
+                            <a href="{{ url_for('admin.ebook_category_edit', category_id=c.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                            <form action="{{ url_for('admin.ebook_category_delete', category_id=c.id) }}" method="POST" class="confirm-delete" data-confirm-message="Remove {{ c.name }}? Any e-books in it become uncategorized. This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(6, 'fa-tags', 'No categories yet', 'Add one (e.g. "Books") before adding e-books to it.', url_for('admin.ebook_category_add'), 'Add category') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

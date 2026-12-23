@@ -1,12 +1,37 @@
+from datetime import date, timedelta
+
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed, FileRequired, FileSize
 from wtforms import (
     StringField, PasswordField, TextAreaField, DecimalField,
-    DateField, BooleanField, SelectField, HiddenField
+    DateField, BooleanField, SelectField, RadioField, HiddenField
 )
 from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, NumberRange, ValidationError
 
-from app.utils import is_youtube_url
+from app.site_settings import normalize_phone
+from app.utils import is_youtube_url, is_facebook_url
+
+
+def phone_number_validator(form, field):
+    """Required, valid-looking phone number — same normalizer used to send
+    SMS (app.site_settings.normalize_phone), so a number that fails here
+    could never be texted anyway. Shared by any form collecting a phone
+    number to send an SMS to (e.g. MarriedCoupleForm)."""
+    if not field.data or not normalize_phone(field.data):
+        raise ValidationError('Enter a valid phone number, e.g. 050 111 6130 or +233 50 111 6130.')
+
+
+def wedding_date_validator(form, field):
+    """Required wedding date: not in the future, not absurdly old (>120
+    years ago) — same bounds as date_of_birth_validator, just phrased for
+    a wedding."""
+    if not field.data:
+        return
+    today = date.today()
+    if field.data > today:
+        raise ValidationError('Wedding date cannot be in the future.')
+    if field.data < today - timedelta(days=120 * 365):
+        raise ValidationError('Please enter a realistic wedding date.')
 
 
 def youtube_url_validator(form, field):
@@ -14,6 +39,26 @@ def youtube_url_validator(form, field):
     directly in an <iframe src> on the public site."""
     if field.data and not is_youtube_url(field.data):
         raise ValidationError('Must be a valid YouTube URL (youtube.com or youtu.be).')
+
+
+def date_of_birth_validator(form, field):
+    """Optional date of birth: not in the future, not absurdly old
+    (>120 years ago). Shared by the public registration form, the member
+    profile-edit form and the admin member form."""
+    if not field.data:
+        return
+    today = date.today()
+    if field.data > today:
+        raise ValidationError('Date of birth cannot be in the future.')
+    if field.data < today - timedelta(days=120 * 365):
+        raise ValidationError('Please enter a realistic date of birth.')
+
+
+def facebook_url_validator(form, field):
+    """Only allow facebook.com/fb.watch URLs — this value is embedded in
+    Facebook's keyless video-plugin iframe on the public site."""
+    if field.data and not is_facebook_url(field.data):
+        raise ValidationError('Must be a valid Facebook URL (facebook.com).')
 
 
 class AdminLoginForm(FlaskForm):
@@ -73,6 +118,14 @@ class MemberRegisterForm(FlaskForm):
     full_name = StringField('Full Name', validators=[DataRequired(), Length(max=255)])
     email = StringField('Email', validators=[DataRequired(), Email(check_deliverability=True)])
     phone = StringField('Phone', validators=[Optional(), Length(max=50)])
+    # Optional for now — the full registration-field redesign is still
+    # pending from the owner. Used later for the birthday SMS.
+    date_of_birth = DateField('Date of Birth', validators=[Optional(), date_of_birth_validator])
+    # Choices populated at request time from the published ministries list
+    # (auth.py::register) — value is the Ministry's slug, same convention
+    # as the /volunteer form's 'ministry' field (api_bp.volunteer_form);
+    # '' means "no preference yet" and maps to Member.ministry_id = NULL.
+    ministry = SelectField('Ministry you would like to join', choices=[], default='', validators=[Optional()])
     password = PasswordField('Password', validators=[DataRequired(), Length(min=8)])
     confirm_password = PasswordField(
         'Confirm Password',
@@ -105,11 +158,18 @@ class MemberAvatarForm(FlaskForm):
     ])
 
 
+class MemberProfileForm(FlaskForm):
+    """Lets an existing member add/update their own date of birth from
+    their profile page (a separate form/submit from the avatar upload)."""
+    date_of_birth = DateField('Date of Birth', validators=[Optional(), date_of_birth_validator])
+
+
 class AdminMemberForm(FlaskForm):
     """Used by the admin dashboard to add/edit a member."""
     full_name = StringField('Full Name', validators=[DataRequired(), Length(max=255)])
     email = StringField('Email', validators=[DataRequired(), Email(check_deliverability=True)])
     phone = StringField('Phone', validators=[Optional(), Length(max=50)])
+    date_of_birth = DateField('Date of Birth', validators=[Optional(), date_of_birth_validator])
     password = PasswordField(
         'Password',
         validators=[Optional(), Length(min=8)],
@@ -165,14 +225,19 @@ class DevotionForm(FlaskForm):
 
 class LiveStreamForm(FlaskForm):
     is_live = BooleanField('Go Live')
+    platform = RadioField('Platform', choices=[('youtube', 'YouTube'), ('facebook', 'Facebook')],
+                           validators=[DataRequired()], default='youtube')
     youtube_url = StringField('YouTube Live URL', validators=[Optional(), Length(max=500), youtube_url_validator])
+    facebook_url = StringField('Facebook Live URL', validators=[Optional(), Length(max=500), facebook_url_validator])
 
 
 class EbookForm(FlaskForm):
     title = StringField('Title', validators=[DataRequired(), Length(max=255)])
     author = StringField('Author', validators=[DataRequired(), Length(max=255)])
-    category = SelectField('Category', choices=[('worship', 'Worship'), ('leadership', 'Leadership')],
-                            validators=[DataRequired()])
+    # Choices are populated per-request in the route from the live
+    # EbookCategory table (app/admin.py::ebook_add / ebook_edit) — never
+    # hardcoded, so an admin-added category shows up immediately.
+    category_id = SelectField('Category', coerce=int, choices=[], validators=[DataRequired(message='Choose a category.')])
     summary = TextAreaField('Summary', validators=[Optional()])
     file = FileField(
         'PDF File', validators=[
@@ -190,6 +255,13 @@ class EbookForm(FlaskForm):
         ],
         description='A small cover image shown on the public reading list. Leave blank to show a plain placeholder.'
     )
+    # Pricing: free by default (unchanged behavior for every existing
+    # ebook). Unchecking is_free and leaving price blank is caught in the
+    # route (same manual-validation convention as MinistryForm's
+    # name/short_description check) rather than a WTForms cross-field rule.
+    is_free = BooleanField('Free to download', default=True)
+    price_ghs = DecimalField('Price (GHS)', validators=[Optional(), NumberRange(min=0.01, max=100000)],
+                             description='Only used when "Free to download" is unchecked.')
 
 
 class GivingInitForm(FlaskForm):

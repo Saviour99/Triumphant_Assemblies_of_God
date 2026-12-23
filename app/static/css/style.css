@@ -1355,6 +1355,22 @@ section { padding: 100px 0; }
     height: 100%;
     border: none;
 }
+.live-platform-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    padding: 4px 10px;
+    border-radius: 50px;
+}
 #livestream .section-title { color: white; }
 #livestream p { color: rgba(255,255,255,0.7); }
 
@@ -1544,6 +1560,26 @@ section { padding: 100px 0; }
     box-shadow: 0 0 0 3px rgba(200,151,58,0.15) !important;
 }
 .form-label-custom { font-weight: 600; font-size: 0.85rem; color: var(--royal-blue); margin-bottom: 6px; }
+
+/* Password show/hide toggle (login, register) */
+.password-field-wrap { position: relative; }
+.password-field-wrap .form-control-custom { padding-right: 44px !important; }
+.password-toggle-btn {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    padding: 4px;
+    line-height: 1;
+    font-size: 1rem;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.password-toggle-btn:hover,
+.password-toggle-btn:focus-visible { color: var(--royal-blue); }
+.password-toggle-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
 
 /* =============================================
     PRAYER REQUEST
@@ -3920,6 +3956,12 @@ section { padding: var(--section-y) 0; }
 .contact-form-card { border-radius: var(--radius-m); box-shadow: none; border: 1px solid var(--line); padding: clamp(1.5rem, 4vw, 2.5rem); }
 .contact-form-card .card-heading { color: var(--royal); }
 .form-control-custom { border-width: 1px !important; border-color: rgba(13,43,107,0.25) !important; border-radius: var(--radius-s) !important; }
+/* Both form-control-custom and prayer-form-control set their own
+   !important border, which would otherwise hide Bootstrap's .is-invalid
+   border entirely — client-side validation (static/js/main.js) toggles
+   this class on the Contact/Prayer/Volunteer forms' fields. */
+.form-control-custom.is-invalid { border-color: #B42318 !important; }
+.prayer-form-control.is-invalid { border-color: #ff9f9f !important; }
 .form-label-custom { font-size: 0.92rem; color: var(--ink); }
 .field-error { display: block; color: #B42318; font-size: 0.85rem; margin-top: 0.3rem; }
 #prayer { background: #fff; }
@@ -3945,6 +3987,8 @@ section { padding: var(--section-y) 0; }
 .giving-card .form-control, .giving-card .form-select { border-radius: var(--radius-s); border-color: rgba(13,43,107,0.25); }
 .giving-card .input-group .form-control { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .giving-card .input-group-text { border-radius: var(--radius-s) 0 0 var(--radius-s); background: var(--mist); border-color: rgba(13,43,107,0.25); }
+.required-asterisk { color: var(--bs-danger, #dc3545); font-weight: 700; margin-left: 0.15em; }
+.required-note { font-size: 0.85rem; color: var(--bs-secondary-color, #6c757d); margin-bottom: 1rem; }
 .quick-label { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.6rem; }
 .quick-amount-btn.btn-outline-primary { padding: 0.55rem 1.1rem; font-weight: 600; }
 .giving-secure { display: flex; gap: 0.6rem; align-items: baseline; font-size: 0.93rem; color: var(--ink-soft); margin: 1.75rem 0 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
@@ -4033,6 +4077,9 @@ section { padding: var(--section-y) 0; }
 .site-footer .footer-brand { display: inline-flex; align-items: center; gap: 0.6rem; margin-bottom: 1.1rem; }
 .site-footer .footer-brand .brand-icon { margin: 0; }
 .site-footer .footer-brand img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; display: block; }
+/* The AG shield badge isn't a circular medallion like the crest beside it —
+   cropping it to a circle cut off its banner and corners. Show it whole. */
+.site-footer .footer-brand img.brand-icon-shield { width: 48px; height: 48px; border-radius: 0; object-fit: contain; }
 .site-footer .footer-brand .brand-text { line-height: 1; margin-left: 0.25rem; }
 .site-footer .footer-brand .brand-text strong { display: block; font-family: var(--f-display); font-weight: 600; font-size: 1.4rem; color: #fff; letter-spacing: 0.01em; }
 .site-footer .footer-brand .brand-text small { display: block; margin-top: 0.3rem; font-family: var(--f-text); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: none; color: var(--gold-soft); opacity: 1; }
@@ -4205,6 +4252,8 @@ section { padding: var(--section-y) 0; }
 .program-where { font-size: 0.93rem; color: var(--ink-soft); margin-bottom: 0.35rem; }
 .program-where i { color: var(--gold-ink); margin-right: 0.25rem; }
 .program-desc { color: var(--ink-soft); margin: 0; }
+.program-add-calendar { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.75rem; font-size: 0.88rem; font-weight: 600; color: var(--royal-blue); text-decoration: none; }
+.program-add-calendar:hover { color: var(--gold-dark); text-decoration: underline; }
 .empty-note { max-width: 44rem; padding: 1.25rem 1.5rem; background: #fff; border-left: 3px solid var(--gold); border-radius: var(--radius-s); color: var(--ink-soft); margin: 0; }
 .past-programs { background: #fff; }
 .program-item.is-past img { filter: saturate(0.7); }
@@ -4315,3 +4364,17 @@ section { padding: var(--section-y) 0; }
 
 /* Member ID on the member profile page (members.member_code). */
 .member-code { letter-spacing: 0.12em; font-variant-numeric: tabular-nums; user-select: all; }
+
+/* Branded 404/403/429/500 pages (public/error.html), shown in place of the
+   app's raw JSON error body whenever a browser (not an API caller) hits one. */
+.error-page { padding: 7rem 1rem 6rem; }
+.error-code {
+    font-family: var(--font-serif, 'Playfair Display', serif);
+    font-size: 6rem;
+    font-weight: 700;
+    color: var(--gold);
+    line-height: 1;
+    margin-bottom: 0.5rem;
+}
+.error-heading { color: var(--royal-blue); font-weight: 700; margin-bottom: 1rem; }
+.error-message { color: var(--ink-soft, #4A5068); max-width: 480px; margin: 0 auto 2rem; }

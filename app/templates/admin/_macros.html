@@ -6,18 +6,29 @@
 {#- One labelled form field: label tied to the input id, optional help
     text (wired via aria-describedby), invalid state + error messages.
     Extra keyword args (placeholder, rows, type, id, autocomplete...) are
-    forwarded to the WTForms field unchanged. -#}
+    forwarded to the WTForms field unchanged. Any PasswordField rendered
+    through this macro automatically gets a show/hide eye-icon toggle
+    (wired up by static/js/password_toggle.js via data-password-toggle —
+    no inline JS, see CSP notes in that file). -#}
 {% macro field(f, label=None, help=None, optional=False, cls='form-control') -%}
 {%- set fid = kwargs.get('id', f.id) -%}
 {%- set input_cls = cls ~ (' is-invalid' if f.errors else '') -%}
+{%- set is_password = f.type == 'PasswordField' -%}
 <div class="field{% if f.errors %} has-error{% endif %}">
     <label class="form-label" for="{{ fid }}">{{ label or f.label.text }}{% if optional %} <span class="field-optional">optional</span>{% endif %}</label>
+    {% if is_password %}<div class="password-field-wrap">{% endif %}
     {% if help %}
         {{ f(class=input_cls, aria_describedby=fid ~ '-help', **kwargs) }}
-        <div class="form-text" id="{{ fid }}-help">{{ help }}</div>
     {% else %}
         {{ f(class=input_cls, **kwargs) }}
     {% endif %}
+    {% if is_password %}
+    <button type="button" class="password-toggle-btn" data-password-toggle data-target="{{ fid }}" aria-label="Show password" aria-pressed="false">
+        <i class="fa-solid fa-eye" aria-hidden="true"></i>
+    </button>
+    </div>
+    {% endif %}
+    {% if help %}<div class="form-text" id="{{ fid }}-help">{{ help }}</div>{% endif %}
     {% for error in f.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
 </div>
 {%- endmacro %}

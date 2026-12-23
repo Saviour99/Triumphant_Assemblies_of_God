@@ -1,0 +1,49 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}Bulk SMS - Admin{% endblock %}
+{% block page_title %}Bulk SMS{% endblock %}
+
+{% block page_intro %}Sends a text message to every member who has a usable phone number ({{ recipient_count }} right now).{% endblock %}
+
+{% block content %}
+{% if not vynfy_enabled %}
+<div class="alert alert-warning">
+    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+    Vynfy isn't configured yet, so SMS can't be sent. Ask the developer to add a Vynfy API key under Admin &gt; Integrations.
+</div>
+{% endif %}
+
+<form method="POST" novalidate class="panel panel-narrow" id="smsComposeForm">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Message</h2>
+            <p class="form-section-text">Plain text only — no formatting. A standard SMS segment is about 160 characters; longer messages just send as more than one segment.</p>
+        </div>
+        <div>
+            {{ field(form.message, rows=6, maxlength=body_max, id="smsMessageField", placeholder="e.g. Join us this Sunday at 9am for a special thanksgiving service...") }}
+            <div class="form-text"><span id="smsCharCount">0</span> / {{ body_max }} characters</div>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold" {% if not vynfy_enabled %}disabled{% endif %}>
+            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Continue to confirm &amp; send
+        </button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var field = document.getElementById('smsMessageField');
+    var count = document.getElementById('smsCharCount');
+    if (!field || !count) return;
+    function update() { count.textContent = field.value.length; }
+    field.addEventListener('input', update);
+    update();
+})();
+</script>
+{% endblock %}

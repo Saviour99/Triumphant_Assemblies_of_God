@@ -90,7 +90,9 @@ def init_database():
                 INDEX idx_email (email)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
-        
+        add_column_if_missing(cursor, 'prayer_requests', 'is_handled',
+                               'is_handled TINYINT(1) NOT NULL DEFAULT 0')
+
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS contact_messages (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -104,6 +106,8 @@ def init_database():
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
         add_column_if_missing(cursor, 'contact_messages', 'phone', 'phone VARCHAR(20) NULL')
+        add_column_if_missing(cursor, 'contact_messages', 'is_handled',
+                               'is_handled TINYINT(1) NOT NULL DEFAULT 0')
 
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS newsletter_subscribers (
@@ -229,6 +233,16 @@ def init_database():
         filled = _member_codes().backfill_member_codes(conn, placeholder='%s')
         if filled:
             print(f"✓ Member IDs assigned to {filled} existing member(s)")
+        # Optional date of birth (registration form + member profile page)
+        # and the idempotency guard for `flask sms send-birthdays` — see
+        # app/sms_notifications.py.
+        add_column_if_missing(cursor, 'members', 'date_of_birth', 'date_of_birth DATE NULL')
+        add_column_if_missing(cursor, 'members', 'last_birthday_sms_sent_date',
+                              'last_birthday_sms_sent_date DATE NULL')
+        # Which ministry this member said they'd like to join at registration
+        # (optional, single choice). The FK constraint itself is added
+        # further down, once the `ministries` table exists.
+        add_column_if_missing(cursor, 'members', 'ministry_id', 'ministry_id INT NULL')
 
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS video_sermons (
@@ -288,6 +302,74 @@ def init_database():
         """)
         add_column_if_missing(cursor, 'ebooks', 'thumbnail_filename', 'thumbnail_filename VARCHAR(500) NULL')
 
+        # Admin-managed e-book categories (owner request), superseding the
+        # old fixed 'worship'/'leadership' strings. Additive only: the old
+        # `category` column stays (never dropped), just widened to NULL
+        # since new rows no longer write to it — scripts/migrate_ebook_categories.py
+        # (ORM, idempotent) seeds the category rows and backfills category_id
+        # on existing ebooks.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ebook_categories (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(100) NOT NULL,
+                slug VARCHAR(100) NOT NULL UNIQUE,
+                description TEXT,
+                display_order INT NOT NULL DEFAULT 0,
+                is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+        add_column_if_missing(cursor, 'ebooks', 'category_id', 'category_id INT NULL')
+        add_column_if_missing(cursor, 'ebooks', 'is_free', 'is_free BOOLEAN NOT NULL DEFAULT TRUE')
+        add_column_if_missing(cursor, 'ebooks', 'price_ghs', 'price_ghs DECIMAL(10, 2) NULL')
+        # Loosen (never narrow) the old column so inserts that no longer set
+        # it keep working; safe to re-run (idempotent, widening only).
+        cursor.execute("ALTER TABLE ebooks MODIFY COLUMN category VARCHAR(20) NULL")
+        add_index_if_missing(cursor, 'idx_ebooks_category_id', 'ebooks', '(category_id)')
+        cursor.execute("""
+            SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+            WHERE table_schema=%s AND table_name='ebooks' AND constraint_name='fk_ebooks_category'
+        """, (DB,))
+        if cursor.fetchone()[0] == 0:
+            cursor.execute("""
+                ALTER TABLE ebooks
+                ADD CONSTRAINT fk_ebooks_category FOREIGN KEY (category_id) REFERENCES ebook_categories(id)
+            """)
+
+        # One row per Paystack-paid e-book purchase/download grant (guest
+        # purchases allowed, member_id NULL — same shape as 'giving').
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ebook_purchases (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                ebook_id INT NOT NULL,
+                member_id INT NULL,
+                email VARCHAR(255) NOT NULL,
+                paystack_reference VARCHAR(255) UNIQUE,
+                status VARCHAR(20) NOT NULL DEFAULT 'pending',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_ebook_purchases_ebook (ebook_id),
+                INDEX idx_ebook_purchases_email (email)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+        cursor.execute("""
+            SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+            WHERE table_schema=%s AND table_name='ebook_purchases' AND constraint_name='fk_ebook_purchases_ebook'
+        """, (DB,))
+        if cursor.fetchone()[0] == 0:
+            cursor.execute("""
+                ALTER TABLE ebook_purchases
+                ADD CONSTRAINT fk_ebook_purchases_ebook FOREIGN KEY (ebook_id) REFERENCES ebooks(id)
+            """)
+        cursor.execute("""
+            SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+            WHERE table_schema=%s AND table_name='ebook_purchases' AND constraint_name='fk_ebook_purchases_member'
+        """, (DB,))
+        if cursor.fetchone()[0] == 0:
+            cursor.execute("""
+                ALTER TABLE ebook_purchases
+                ADD CONSTRAINT fk_ebook_purchases_member FOREIGN KEY (member_id) REFERENCES members(id)
+            """)
+
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS live_stream_settings (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -296,6 +378,13 @@ def init_database():
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
+        # Pick a broadcast platform per-stream ('youtube'|'facebook') instead
+        # of YouTube-only; facebook_url mirrors youtube_url for the other
+        # platform's link.
+        add_column_if_missing(cursor, 'live_stream_settings', 'platform',
+                               "platform VARCHAR(20) NOT NULL DEFAULT 'youtube'")
+        add_column_if_missing(cursor, 'live_stream_settings', 'facebook_url',
+                               'facebook_url VARCHAR(500) NULL')
 
         # Extend 'admins' additively: role distinguishes 'admin' vs 'developer' vs 'pastor'
         # accounts (same dashboard access, different identity), avatar_filename
@@ -345,6 +434,11 @@ def init_database():
                                'provider_message_id VARCHAR(64) NULL')
         add_column_if_missing(cursor, 'newsletter_campaigns', 'sending_started_at',
                                'sending_started_at DATETIME NULL')
+        # Optional PDF attachment: Resend's Broadcasts API can't carry a raw
+        # attachment, so this stores the path to a static file the sent
+        # email links to instead (app/admin_newsletter.py).
+        add_column_if_missing(cursor, 'newsletter_campaigns', 'pdf_attachment_path',
+                               'pdf_attachment_path VARCHAR(500) NULL')
 
         # Per-section admin permissions + soft deactivation.
         # permissions: JSON list of section keys (app/models.py ADMIN_SECTION_KEYS).
@@ -441,6 +535,39 @@ def init_database():
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
 
+        # Church ministries for the public /ministries page + "know more"
+        # detail pages (/ministries/<slug>), managed under the 'ministries'
+        # permission (app/admin_ministries.py). slug is URL-safe and unique;
+        # starts empty — the owner (via the real admin add route) seeds the
+        # initial ministries described on the old static page.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ministries (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                slug VARCHAR(255) NOT NULL UNIQUE,
+                short_description TEXT NOT NULL,
+                detail_content TEXT NULL,
+                image_filename VARCHAR(500) NULL,
+                icon VARCHAR(100) NULL,
+                display_order INT NOT NULL DEFAULT 0,
+                is_published BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at DATETIME NULL,
+                updated_at DATETIME NULL,
+                INDEX idx_ministries_public (is_published, display_order)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+        add_index_if_missing(cursor, 'idx_members_ministry_id', 'members', '(ministry_id)')
+        cursor.execute("""
+            SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+            WHERE table_schema=%s AND table_name='members' AND constraint_name='fk_members_ministry'
+        """, (DB,))
+        if cursor.fetchone()[0] == 0:
+            cursor.execute("""
+                ALTER TABLE members
+                ADD CONSTRAINT fk_members_ministry FOREIGN KEY (ministry_id)
+                    REFERENCES ministries(id) ON DELETE SET NULL
+            """)
+
         # Public /gallery (photos + videos), managed under the 'gallery'
         # section that every admin account always has (app/admin_gallery.py).
         # Paths are relative to app/static/ (uploads/gallery/...). Starts
@@ -475,6 +602,49 @@ def init_database():
                 created_at DATETIME NULL,
                 INDEX idx_gallery_videos_public (is_published, created_at),
                 CONSTRAINT fk_gallery_videos_admin FOREIGN KEY (uploaded_by_admin_id) REFERENCES admins(id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+
+        # Married couples, keyed in by hand under the 'married_couples'
+        # section (app/admin_married_couples.py), so each gets an automatic
+        # wedding-anniversary SMS (`flask sms send-anniversaries`, app/
+        # sms_notifications.py) — same idempotency guard as the Member
+        # birthday SMS. Not linked to Member by foreign key.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS married_couples (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                husband_name VARCHAR(255) NOT NULL,
+                husband_phone VARCHAR(50) NOT NULL,
+                wife_name VARCHAR(255) NOT NULL,
+                wife_phone VARCHAR(50) NOT NULL,
+                wedding_date DATE NOT NULL,
+                last_anniversary_sms_sent_date DATE NULL,
+                created_at DATETIME NULL,
+                INDEX idx_married_couples_wedding_date (wedding_date)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+
+        # Public /volunteer form submissions ("I'd like to serve" signups),
+        # optionally tied to a published Ministry row. ministry_id is NULL
+        # for "Other / not sure yet" and ON DELETE SET NULL so deleting a
+        # ministry never fails or orphans this table. Admin triage under
+        # the 'volunteer_applications' permission (app/admin_volunteers.py):
+        # status moves new -> contacted -> archived (or back). Starts empty.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS volunteer_applications (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                full_name VARCHAR(255) NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                phone VARCHAR(20) NULL,
+                ministry_id INT NULL,
+                availability_note TEXT NULL,
+                message TEXT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'new',
+                created_at DATETIME NULL,
+                INDEX idx_volunteer_applications_created_at (created_at),
+                INDEX idx_volunteer_applications_status (status),
+                CONSTRAINT fk_volunteer_applications_ministry FOREIGN KEY (ministry_id)
+                    REFERENCES ministries(id) ON DELETE SET NULL
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
 

@@ -4,7 +4,7 @@
 {% from "public/_testimony_card.html" import testimony_card %}
 
 {% block title %}Blog - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/blog.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_blog }}{% endblock %}
 {% block meta_description %}Read today's daily devotion, browse recent testimonies, and stay encouraged with fresh content from Triumphant Assemblies of God.{% endblock %}
 
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/testimonies.css') }}">{% endblock %}

@@ -36,6 +36,19 @@
                 <div><dt>Subscribers now</dt><dd class="tabular">{{ subscriber_count }}</dd></div>
                 {% endif %}
                 {% if campaign.cta_label %}<div><dt>Button</dt><dd>{{ campaign.cta_label }} &rarr; <span class="cell-muted">{{ campaign.cta_url }}</span></dd></div>{% endif %}
+                {% if pdf_attachment %}
+                <div><dt>Attachment</dt><dd>
+                    <a href="{{ pdf_attachment.url }}" target="_blank" rel="noopener"><i class="fa-regular fa-file-pdf" aria-hidden="true"></i> {{ pdf_attachment.filename }}</a>
+                    <span class="cell-muted">({{ pdf_attachment.size|filesizeformat }})</span>
+                    {% if editable %}
+                    <form method="POST" action="{{ url_for('admin.newsletter_remove_pdf', campaign_id=campaign.id) }}" class="d-inline m-0 confirm-delete" data-confirm-message="Remove this attachment? It will no longer be linked from the email.">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ url_for('admin.newsletter_detail', campaign_id=campaign.id) }}">
+                        <button type="submit" class="btn btn-admin-quiet btn-sm"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove attachment</button>
+                    </form>
+                    {% endif %}
+                </dd></div>
+                {% endif %}
             </dl>
             {% if campaign.status == 'failed' and campaign.error %}
             <div class="nl-error" role="alert">

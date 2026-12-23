@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import empty_row, pager %}
+{% from "admin/_macros.html" import empty_row, pager, status_pill %}
 {% from "admin/_messages_tabs.html" import messages_tabs with context %}
 {% from "admin/_phone_links.html" import phone_links %}
 {% block title %}Contact Messages - Admin{% endblock %}
@@ -11,9 +11,19 @@
 {% block content %}
 <section class="panel panel-table">
     {{ messages_tabs() }}
+    <div class="filter-bar" role="navigation" aria-label="Filter messages">
+        <div class="filter-group">
+            <span class="filter-group-label">Status</span>
+            <div class="segmented">
+                <a href="{{ url_for('admin.messages_list') }}" class="{% if not status_filter %}active{% endif %}" {% if not status_filter %}aria-current="true"{% endif %}>All</a>
+                <a href="{{ url_for('admin.messages_list', status='unhandled') }}" class="{% if status_filter == 'unhandled' %}active{% endif %}" {% if status_filter == 'unhandled' %}aria-current="true"{% endif %}>Unhandled</a>
+                <a href="{{ url_for('admin.messages_list', status='handled') }}" class="{% if status_filter == 'handled' %}active{% endif %}" {% if status_filter == 'handled' %}aria-current="true"{% endif %}>Handled</a>
+            </div>
+        </div>
+    </div>
     <div class="table-wrap">
         <table class="table-admin">
-            <thead><tr><th scope="col">Received</th><th scope="col">From</th><th scope="col">Phone</th><th scope="col">Subject</th><th scope="col">Message</th></tr></thead>
+            <thead><tr><th scope="col">Received</th><th scope="col">From</th><th scope="col">Phone</th><th scope="col">Subject</th><th scope="col">Message</th><th scope="col">Status</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
                 {% for m in messages %}
                 <tr>
@@ -27,9 +37,24 @@
                     </td>
                     <td style="vertical-align:top; min-width:160px;">{{ m.subject }}</td>
                     <td class="cell-message" style="vertical-align:top;">{{ m.message }}</td>
+                    <td style="vertical-align:top;">{{ status_pill('completed' if m.is_handled else 'pending', 'Handled' if m.is_handled else 'Unhandled') }}</td>
+                    <td style="vertical-align:top;">
+                        <div class="row-actions">
+                            <form action="{{ url_for('admin.message_toggle_handled', message_id=m.id) }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ request.full_path }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet">{{ 'Mark unhandled' if m.is_handled else 'Mark handled' }}</button>
+                            </form>
+                            <form action="{{ url_for('admin.message_delete', message_id=m.id) }}" method="POST" class="confirm-delete" data-confirm-message="Delete this message from {{ m.name }}? This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ request.full_path }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
                 </tr>
                 {% else %}
-                {{ empty_row(5, 'fa-envelope', 'No messages yet', 'Messages sent from the Contact page will appear here.') }}
+                {{ empty_row(7, 'fa-envelope', 'No messages yet', 'Messages sent from the Contact page will appear here.') }}
                 {% endfor %}
             </tbody>
         </table>

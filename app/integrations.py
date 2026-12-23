@@ -84,6 +84,18 @@ INTEGRATION_KEYS = {
         'help': 'Optional. Leave blank to use https://sms.vynfy.com. Set it only if '
                 'Vynfy gives this account a different https API base URL.',
     },
+    'RECAPTCHA_SITE_KEY': {
+        'label': 'reCAPTCHA site key', 'secret': False, 'group': 'security',
+        'help': 'Google reCAPTCHA admin console > your site > Site key. Public, '
+                'safe to embed in page HTML — not a secret, shown here for '
+                'storage consistency with the other integrations. Not wired into '
+                'any form yet.',
+    },
+    'RECAPTCHA_SECRET_KEY': {
+        'label': 'reCAPTCHA secret key', 'secret': True, 'group': 'security',
+        'help': 'Google reCAPTCHA admin console > your site > Secret key. Never '
+                'shared with the browser. Not wired into any form yet.',
+    },
 }
 for _k, _m in INTEGRATION_KEYS.items():
     _m.setdefault('group', 'email')

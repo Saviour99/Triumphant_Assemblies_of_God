@@ -129,7 +129,7 @@ def format_body(text):
 
 
 def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
-                 mode='preview'):
+                 mode='preview', pdf_path=None):
     """Render the full email HTML.
 
     mode='broadcast' (what Resend receives for the real send): images use
@@ -149,6 +149,14 @@ def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
 
     In test/broadcast mode, if SITE_URL isn't set the logo is left out
     rather than sent as a relative URL no inbox could load.
+
+    pdf_path is NewsletterCampaign.pdf_attachment_path (a static-relative
+    path), or None. Resend's Broadcasts API has no attachments parameter
+    (unlike POST /emails) — a bulk send can't carry a real file — so when
+    pdf_path is set, the template gets a pdf_url to render a plain
+    "Download the attached PDF" link instead, built the same
+    absolute/relative way as logo_url above. Left out entirely (pdf_url='')
+    when there's no attachment, or none was ever uploaded.
     """
     from app.newsletter_resend import site_url, UNSUBSCRIBE_PLACEHOLDER
     from app.site_settings import get_church_info
@@ -159,6 +167,12 @@ def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
         logo_url = logo_path
     else:
         logo_url = (base + logo_path) if base else ''
+
+    if pdf_path:
+        pdf_rel = url_for('static', filename=pdf_path)
+        pdf_url = pdf_rel if mode == 'preview' else ((base + pdf_rel) if base else '')
+    else:
+        pdf_url = ''
 
     if mode == 'broadcast':
         unsubscribe_url = UNSUBSCRIBE_PLACEHOLDER
@@ -176,6 +190,7 @@ def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
         body_html=format_body(body_text),
         cta_label=cta_label if cta_ok else '',
         cta_url=cta_url if cta_ok else '',
+        pdf_url=pdf_url,
         logo_url=logo_url,
         site_url=base,
         unsubscribe_url=unsubscribe_url,

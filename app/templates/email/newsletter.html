@@ -12,7 +12,7 @@
     string to simulate dark-mode clients. -#}
 {%- set ci = church if church else (church_info if church_info is defined else none) -%}
 {%- set church_name = (ci.name if ci and ci.name else 'Triumphant Assemblies of God Ghana') -%}
-{%- set address = (ci.address if ci and ci.address else 'Dansoman, between Atomic and Glefe, Accra, Ghana') -%}
+{%- set address = (ci.address if ci and ci.address else 'GPFH+9MW, Gbebu Rd, Accra, Ghana') -%}
 <html lang="en" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="utf-8">
@@ -122,6 +122,22 @@
       <!--[if !mso]><!-- -->
       <a href="{{ cta_url }}" target="_blank" style="display:inline-block;background-color:#C8973A;color:#0D2B6B;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:50px;text-align:center;text-decoration:none;padding:0 30px;border-radius:8px;mso-hide:all;">{{ cta_label }}</a>
       <!--<![endif]-->
+    </td>
+  </tr>
+  {% endif %}
+
+  {% if pdf_url %}
+  {#- ===== PDF download link (Resend Broadcasts can't carry a real
+      attachment, so this is a link to the file instead) ===== -#}
+  <tr>
+    <td bgcolor="#FFFFFF" class="bg-card pad t-ink" align="left" style="background-color:#FFFFFF;padding:0 48px 32px 48px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2B3345;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border:1px solid #E3E7EE;border-radius:10px;">
+        <tr>
+          <td style="padding:16px 20px;">
+            <a href="{{ pdf_url }}" target="_blank" style="color:#0D2B6B;font-weight:bold;text-decoration:underline;">&#128206; Download the attached PDF</a>
+          </td>
+        </tr>
+      </table>
     </td>
   </tr>
   {% endif %}

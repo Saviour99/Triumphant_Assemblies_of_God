@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "admin/_macros.html" import empty_row, pager %}
+{% from "admin/_macros.html" import empty_row, pager, status_pill %}
 {% block title %}Prayer Requests - Admin{% endblock %}
 {% block page_title %}Prayer requests{% endblock %}
 
@@ -7,9 +7,19 @@
 
 {% block content %}
 <section class="panel panel-table">
+    <div class="filter-bar" role="navigation" aria-label="Filter prayer requests">
+        <div class="filter-group">
+            <span class="filter-group-label">Status</span>
+            <div class="segmented">
+                <a href="{{ url_for('admin.prayer_requests_list') }}" class="{% if not status_filter %}active{% endif %}" {% if not status_filter %}aria-current="true"{% endif %}>All</a>
+                <a href="{{ url_for('admin.prayer_requests_list', status='unhandled') }}" class="{% if status_filter == 'unhandled' %}active{% endif %}" {% if status_filter == 'unhandled' %}aria-current="true"{% endif %}>Not yet prayed for</a>
+                <a href="{{ url_for('admin.prayer_requests_list', status='handled') }}" class="{% if status_filter == 'handled' %}active{% endif %}" {% if status_filter == 'handled' %}aria-current="true"{% endif %}>Prayed for</a>
+            </div>
+        </div>
+    </div>
     <div class="table-wrap">
         <table class="table-admin">
-            <thead><tr><th scope="col">Received</th><th scope="col">From</th><th scope="col">Topic</th><th scope="col">Request</th></tr></thead>
+            <thead><tr><th scope="col">Received</th><th scope="col">From</th><th scope="col">Topic</th><th scope="col">Request</th><th scope="col">Status</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
                 {% for r in requests %}
                 <tr>
@@ -20,9 +30,24 @@
                     </td>
                     <td style="vertical-align:top;">{% if r.topic %}<span class="tag-pill">{{ r.topic }}</span>{% else %}<span class="cell-muted">–</span>{% endif %}</td>
                     <td class="cell-message" style="vertical-align:top;">{{ r.message }}</td>
+                    <td style="vertical-align:top;">{{ status_pill('completed' if r.is_handled else 'pending', 'Prayed for' if r.is_handled else 'Not yet') }}</td>
+                    <td style="vertical-align:top;">
+                        <div class="row-actions">
+                            <form action="{{ url_for('admin.prayer_request_toggle_handled', request_id=r.id) }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ request.full_path }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet">{{ 'Mark not prayed for' if r.is_handled else 'Mark prayed for' }}</button>
+                            </form>
+                            <form action="{{ url_for('admin.prayer_request_delete', request_id=r.id) }}" method="POST" class="confirm-delete" data-confirm-message="Delete this prayer request from {{ r.name }}? This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ request.full_path }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
                 </tr>
                 {% else %}
-                {{ empty_row(4, 'fa-hands-praying', 'No prayer requests yet', 'Requests sent from the Prayer page will appear here.') }}
+                {{ empty_row(6, 'fa-hands-praying', 'No prayer requests yet', 'Requests sent from the Prayer page will appear here.') }}
                 {% endfor %}
             </tbody>
         </table>

@@ -16,6 +16,8 @@ draft|failed and is turned away before anything reaches Resend. The send
 call itself also carries an Idempotency-Key.
 """
 
+import os
+import uuid
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
 
@@ -24,6 +26,8 @@ from flask import (
 )
 from flask_login import current_user
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileField, FileAllowed, FileSize
+from werkzeug.utils import secure_filename
 from wtforms import StringField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional, ValidationError
 
@@ -33,9 +37,12 @@ from app.admin import admin_bp
 from app.decorators import admin_required, permission_required
 from app.models import NewsletterCampaign, NewsletterSubscriber
 from app.newsletter_render import render_email, is_http_url
+from app.security import safe_next_url
+from app.utils import is_valid_pdf_file
 
 EDITABLE = ('draft', 'failed')
 BODY_MAX = 20000
+PDF_MAX_BYTES = 10 * 1024 * 1024  # same cap as the e-book PDF upload (app/forms.py::EbookForm)
 PROVIDER = 'resend'
 STUCK_AFTER = timedelta(minutes=15)
 
@@ -59,6 +66,18 @@ class NewsletterForm(FlaskForm):
     body_text = TextAreaField('Message', validators=[DataRequired(), Length(max=BODY_MAX)])
     cta_label = StringField('Button label', validators=[Optional(), Length(max=40)])
     cta_url = StringField('Button link', validators=[Optional(), Length(max=500), _http_url])
+    # Optional PDF the email links to (Resend Broadcasts can't carry a real
+    # attachment — see NewsletterCampaign.pdf_attachment_path). Extension is
+    # just a first filter; the actual content is checked by magic bytes in
+    # _compose (is_valid_pdf_file), same as the e-book PDF upload.
+    pdf = FileField(
+        'Attach a PDF', validators=[
+            Optional(),
+            FileAllowed(['pdf'], 'PDF files only.'),
+            FileSize(max_size=PDF_MAX_BYTES, message='PDF must be 10MB or smaller.'),
+        ],
+        description='Shown to subscribers as a download link in the email (Resend can\'t send a real attachment on a bulk send). Leave blank to keep the current one, if any.'
+    )
 
     def validate(self, extra_validators=None):
         ok = super().validate(extra_validators)
@@ -90,16 +109,69 @@ def _render(campaign, mode):
         subject=campaign.subject, body_text=campaign.body_text,
         preview_text=campaign.preview_text or '', cta_label=campaign.cta_label or '',
         cta_url=campaign.cta_url or '', mode=mode,
+        pdf_path=campaign.pdf_attachment_path,
     )
 
 
-def _render_form(form):
-    """Preview of whatever is currently in the form (valid or not)."""
+def _render_form(form, campaign=None):
+    """Preview of whatever is currently in the form (valid or not). The PDF
+    field is never obj-populated (file inputs never are), so an existing
+    attachment is shown from `campaign` — the just-saved-draft case on this
+    same request isn't reflected until the next render, same as every other
+    field here."""
     return render_email(
         subject=_clean(form.subject.data), body_text=(form.body_text.data or '')[:BODY_MAX],
         preview_text=_clean(form.preview_text.data), cta_label=_clean(form.cta_label.data),
         cta_url=_clean(form.cta_url.data), mode='preview',
+        pdf_path=campaign.pdf_attachment_path if campaign else None,
     )
+
+
+# ============ PDF ATTACHMENT ============
+
+def _save_newsletter_pdf(file_storage):
+    """Same storage convention as app/admin.py::_save_ebook_file — a
+    random prefix so two admins' same-named uploads never collide, kept
+    under app/static/uploads/newsletter/ (git-ignored, served by Flask's
+    static route, no auth needed — these go out in a public email anyway)."""
+    filename = secure_filename(file_storage.filename)
+    stored_name = f"{uuid.uuid4().hex}_{filename}"
+    dest_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'newsletter')
+    os.makedirs(dest_dir, exist_ok=True)
+    file_storage.save(os.path.join(dest_dir, stored_name))
+    return f"uploads/newsletter/{stored_name}"
+
+
+def _remove_newsletter_pdf_file(relative_path):
+    """Best-effort delete of a replaced/removed attachment's file on disk
+    (same pattern as app/admin.py::_remove_static_file)."""
+    if not relative_path:
+        return
+    absolute_path = os.path.join(current_app.root_path, 'static', relative_path)
+    try:
+        if os.path.exists(absolute_path):
+            os.remove(absolute_path)
+    except OSError:
+        current_app.logger.warning('Could not remove newsletter attachment: %s', absolute_path)
+
+
+def pdf_attachment_info(campaign):
+    """(filename, size in bytes, static URL) for the compose/detail/confirm
+    pages, or None if there's no attachment or its file is missing on disk.
+    The display filename strips the random uuid4().hex + '_' prefix added
+    by _save_newsletter_pdf."""
+    path = campaign.pdf_attachment_path if campaign else None
+    if not path:
+        return None
+    absolute_path = os.path.join(current_app.root_path, 'static', path)
+    try:
+        size = os.path.getsize(absolute_path)
+    except OSError:
+        return None
+    basename = os.path.basename(path)
+    prefix, sep, rest = basename.partition('_')
+    display_name = rest if (sep and len(prefix) == 32) else basename
+    return {'filename': display_name, 'size': size, 'url': url_for('static', filename=path)}
 
 
 def preview_snippet(body_text, limit=140):
@@ -178,17 +250,27 @@ def _compose(campaign=None):
     form = NewsletterForm(obj=campaign)
     action = request.form.get('action', 'save')
     if request.method == 'POST' and action == 'save' and form.validate_on_submit():
-        if campaign is None:
-            campaign = NewsletterCampaign(status='draft', author_admin_id=current_user.id,
-                                          provider=PROVIDER)
-            db.session.add(campaign)
-        _fill(campaign, form)
-        db.session.commit()
-        flash('Draft saved.', 'success')
-        return redirect(url_for('admin.newsletter_detail', campaign_id=campaign.id))
-    # GET, a no-JS "Update preview" click, or a form with errors: re-render
-    # with the preview built from the current field values.
-    preview_html = _render_form(form) if (form.subject.data or form.body_text.data) else render_email(
+        if form.pdf.data and not is_valid_pdf_file(form.pdf.data):
+            # Extension/size already passed WTForms' validators; this is the
+            # actual-content check (magic bytes), same helper + message as
+            # the e-book PDF upload (app/admin.py::ebook_add/ebook_edit).
+            form.pdf.errors.append('That file does not look like a valid PDF.')
+        else:
+            if campaign is None:
+                campaign = NewsletterCampaign(status='draft', author_admin_id=current_user.id,
+                                              provider=PROVIDER)
+                db.session.add(campaign)
+            _fill(campaign, form)
+            if form.pdf.data:
+                _remove_newsletter_pdf_file(campaign.pdf_attachment_path)
+                campaign.pdf_attachment_path = _save_newsletter_pdf(form.pdf.data)
+            db.session.commit()
+            flash('Draft saved.', 'success')
+            return redirect(url_for('admin.newsletter_detail', campaign_id=campaign.id))
+    # GET, a no-JS "Update preview" click, or a form with errors (including
+    # a rejected PDF): re-render with the preview built from the current
+    # field values.
+    preview_html = _render_form(form, campaign) if (form.subject.data or form.body_text.data) else render_email(
         subject='Your subject line',
         body_text='Start typing your message on the left and the preview updates here.',
         mode='preview')
@@ -196,6 +278,7 @@ def _compose(campaign=None):
         'admin/newsletter_compose.html', form=form, campaign=campaign,
         preview_html=preview_html, preview_snippet=preview_snippet(form.body_text.data),
         subscriber_count=NewsletterSubscriber.query.count(),
+        pdf_attachment=pdf_attachment_info(campaign),
         **newsletter_panel_context()
     )
 
@@ -242,6 +325,7 @@ def newsletter_detail(campaign_id):
         preview_html=_render(campaign, 'preview'),
         preview_snippet=preview_snippet(campaign.body_text),
         subscriber_count=NewsletterSubscriber.query.count(),
+        pdf_attachment=pdf_attachment_info(campaign),
         **newsletter_panel_context()
     )
 
@@ -291,8 +375,32 @@ def newsletter_confirm(campaign_id):
         'admin/newsletter_confirm.html', campaign=campaign,
         subscriber_count=NewsletterSubscriber.query.count(),
         audience_count=audience_count, audience_error=audience_error,
+        pdf_attachment=pdf_attachment_info(campaign),
         **newsletter_panel_context()
     )
+
+
+@admin_bp.route('/newsletter/<int:campaign_id>/remove-pdf', methods=['POST'])
+@admin_required
+@permission_required('newsletter')
+def newsletter_remove_pdf(campaign_id):
+    """Clears a draft/failed newsletter's PDF attachment (and deletes its
+    file). Posted from a small standalone form on the compose/edit and
+    confirm-send pages, so it redirects back to wherever it was called
+    from via a hidden 'next' field, falling back to the newsletter's own
+    detail page."""
+    campaign = _get_or_404(campaign_id)
+    back = (safe_next_url(request.form.get('next'))
+            or url_for('admin.newsletter_detail', campaign_id=campaign.id))
+    if campaign.status not in EDITABLE:
+        flash('This newsletter has already been sent, so its attachment can no longer be changed.', 'warning')
+        return redirect(back)
+    if campaign.pdf_attachment_path:
+        _remove_newsletter_pdf_file(campaign.pdf_attachment_path)
+        campaign.pdf_attachment_path = None
+        db.session.commit()
+        flash('Attachment removed.', 'success')
+    return redirect(back)
 
 
 def _ensure_broadcast(campaign, reply_to):

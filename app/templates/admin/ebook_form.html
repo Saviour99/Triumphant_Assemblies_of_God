@@ -2,6 +2,7 @@
 {% from "admin/_macros.html" import field %}
 {% block title %}{{ 'Edit' if ebook else 'Add' }} E-Book - Admin{% endblock %}
 {% block page_title %}{{ 'Edit e-book' if ebook else 'Add e-book' }}{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/ebook_form.js') }}"></script>{% endblock %}
 
 {% block page_intro %}<a href="{{ url_for('admin.ebooks_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All e-books</a>{% endblock %}
 
@@ -18,9 +19,25 @@
             {{ field(form.title) }}
             <div class="form-grid-2">
                 {{ field(form.author) }}
-                {{ field(form.category, cls='form-select') }}
+                {{ field(form.category_id, label='Category', cls='form-select') }}
             </div>
             {{ field(form.summary, optional=True, rows=4) }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Pricing</h2>
+            <p class="form-section-text">Free books show a Download button to everyone. A paid book only unlocks a download after Paystack confirms the payment.</p>
+        </div>
+        <div>
+            <div class="field form-check form-switch">
+                {{ form.is_free(class="form-check-input", id="ebookIsFree", **{'data-ebook-free-toggle': ''}) }}
+                <label class="form-check-label" for="ebookIsFree">{{ form.is_free.label.text }}</label>
+            </div>
+            <div data-price-panel="paid">
+                {{ field(form.price_ghs, label='Price (GHS)', help=form.price_ghs.description, step="0.01", min="0.01") }}
+            </div>
         </div>
     </div>
 

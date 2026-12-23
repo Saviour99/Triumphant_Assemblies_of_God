@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "public/_page_header.html" import page_header %}
+
+{% block title %}{{ ministry.name }} - Triumphant Assemblies of God (TAG){% endblock %}
+{% block page_banner_image %}{{ ministry.image_filename or 'img/pages/ministries.jpg' }}{% endblock %}
+{% block meta_description %}{{ ministry.short_description }}{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+{% call page_header(self.page_banner_image()) %}
+        <h1>{{ ministry.name }}</h1>
+        <p class="lead">{{ ministry.short_description }}</p>
+{% endcall %}
+
+<section class="ministry-detail" aria-labelledby="ministry-detail-title">
+    <div class="container">
+        <a href="{{ url_for('main.ministries') }}" class="text-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All ministries</a>
+        <div class="row align-items-start g-4 g-lg-5 mt-1">
+            <div class="col-lg-7 reveal-left">
+                <h2 class="display-heading visually-hidden" id="ministry-detail-title">{{ ministry.name }}</h2>
+                {% if ministry.detail_content %}
+                    {{ render_detail_content(ministry.detail_content) }}
+                {% else %}
+                    <p>{{ ministry.short_description }}</p>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('main.contact', subject=ministry.slug) }}" class="btn-primary-gold">
+                        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Contact this ministry
+                    </a>
+                    <a href="{{ url_for('main.volunteer', ministry=ministry.slug) }}" class="btn-gold-sm">
+                        <i class="fa-solid fa-hands-holding-child" aria-hidden="true"></i> Volunteer in this ministry
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-5 reveal-right">
+                {% if ministry.image_filename %}
+                <img src="{{ url_for('static', filename=ministry.image_filename) }}" alt="" class="photo-frame" loading="lazy" width="1200" height="800">
+                {% else %}
+                <div class="ministry-icon" style="width:96px;height:96px;font-size:2.4rem;margin:0 auto;">
+                    <i class="fa-solid {{ ministry.icon or 'fa-hands-praying' }}" aria-hidden="true"></i>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

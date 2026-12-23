@@ -22,3 +22,8 @@ logs/
 # OS / editor
 .DS_Store
 graphify-out/
+.claude/
+.pytest_cache/
+triumphant/
+cLAUDE.md/
+INSTALLATION_QUICK_START.md/

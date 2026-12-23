@@ -2,10 +2,11 @@
 {% from "public/_page_header.html" import page_header %}
 
 {% block title %}Sermons - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/sermons.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_sermons }}{% endblock %}
 {% block meta_description %}Watch video sermons and listen to audio messages from Triumphant Assemblies of God's Sunday services and teaching ministry in Accra, Ghana.{% endblock %}
 
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/sermons_audio.css') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/sermons_audio.css') }}">
+<link rel="alternate" type="application/rss+xml" title="TAG Sermons" href="{{ url_for('main.sermons_rss') }}">{% endblock %}
 
 {% block content %}
 

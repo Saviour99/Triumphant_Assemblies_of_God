@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "public/_page_header.html" import page_header %}
 {% block title %}Member Registration - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/members.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_members }}{% endblock %}
 
 {% block content %}
 {% call page_header(self.page_banner_image()) %}
@@ -25,26 +25,45 @@
                         {{ form.hidden_tag() }}
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.full_name.id }}">Full Name</label>
-                            {{ form.full_name(class="form-control form-control-custom", autocomplete="name") }}
+                            {{ form.full_name(class="form-control form-control-custom", autocomplete="name", placeholder="Enter your full name") }}
                             {% for error in form.full_name.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
                         </div>
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.email.id }}">Email Address</label>
-                            {{ form.email(class="form-control form-control-custom", autocomplete="email") }}
+                            {{ form.email(class="form-control form-control-custom", autocomplete="email", placeholder="you@example.com") }}
                             {% for error in form.email.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
                         </div>
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.phone.id }}">Phone Number</label>
-                            {{ form.phone(class="form-control form-control-custom", autocomplete="tel") }}
+                            {{ form.phone(class="form-control form-control-custom", autocomplete="tel", placeholder="+233 20 000 0000") }}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-custom" for="{{ form.date_of_birth.id }}">Date of Birth <span class="field-optional">optional</span></label>
+                            {{ form.date_of_birth(class="form-control form-control-custom", autocomplete="bday") }}
+                            {% for error in form.date_of_birth.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label-custom" for="{{ form.ministry.id }}">Ministry you would like to join <span class="field-optional">optional</span></label>
+                            {{ form.ministry(class="form-select form-control-custom") }}
                         </div>
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.password.id }}">Password</label>
-                            {{ form.password(class="form-control form-control-custom", autocomplete="new-password") }}
+                            <div class="password-field-wrap">
+                                {{ form.password(class="form-control form-control-custom", autocomplete="new-password") }}
+                                <button type="button" class="password-toggle-btn" data-password-toggle data-target="{{ form.password.id }}" aria-label="Show password" aria-pressed="false">
+                                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
                             {% for error in form.password.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
                         </div>
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.confirm_password.id }}">Confirm Password</label>
-                            {{ form.confirm_password(class="form-control form-control-custom", autocomplete="new-password") }}
+                            <div class="password-field-wrap">
+                                {{ form.confirm_password(class="form-control form-control-custom", autocomplete="new-password") }}
+                                <button type="button" class="password-toggle-btn" data-password-toggle data-target="{{ form.confirm_password.id }}" aria-label="Show password" aria-pressed="false">
+                                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
                             {% for error in form.confirm_password.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
                         </div>
                         <button type="submit" class="btn-primary-gold w-100 justify-content-center">Register</button>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "public/_page_header.html" import page_header %}
 {% block title %}Member Login - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/members.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_members }}{% endblock %}
 
 {% block content %}
 {% call page_header(self.page_banner_image()) %}
@@ -25,12 +25,17 @@
                         {{ form.hidden_tag() }}
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.email.id }}">Email Address</label>
-                            {{ form.email(class="form-control form-control-custom", autocomplete="email") }}
+                            {{ form.email(class="form-control form-control-custom", autocomplete="email", placeholder="you@example.com") }}
                             {% for error in form.email.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
                         </div>
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.password.id }}">Password</label>
-                            {{ form.password(class="form-control form-control-custom", autocomplete="current-password") }}
+                            <div class="password-field-wrap">
+                                {{ form.password(class="form-control form-control-custom", autocomplete="current-password") }}
+                                <button type="button" class="password-toggle-btn" data-password-toggle data-target="{{ form.password.id }}" aria-label="Show password" aria-pressed="false">
+                                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
                             {% for error in form.password.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
                         </div>
                         <button type="submit" class="btn-primary-gold w-100 justify-content-center">Log In</button>

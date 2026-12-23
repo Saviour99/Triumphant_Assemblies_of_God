@@ -75,7 +75,7 @@ def test_directions_and_search_urls():
 def test_blank_query_falls_back_to_default_address():
     for fn in (ss.maps_embed_url, ss.maps_directions_url, ss.maps_search_url):
         assert fn('  ') == fn(None) == fn(ss.DEFAULTS['maps_query'])
-    assert 'Dansoman' in ss.DEFAULTS['maps_query']
+    assert 'Gbebu' in ss.DEFAULTS['maps_query']
     # Text search only: no lat,lng pair is baked into any default link.
     assert not re.search(r'-?\d+\.\d+\s*(,|%2C)\s*-?\d+\.\d+', ss.maps_embed_url())
 

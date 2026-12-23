@@ -5,6 +5,8 @@
 
 {% block page_intro %}When the stream is on, a live video section appears on the public homepage. Turn it off when the service ends.{% endblock %}
 
+{% block extra_js %}<script src="{{ url_for('static', filename='js/live_stream.js') }}"></script>{% endblock %}
+
 {% block content %}
 <form method="POST" novalidate class="panel panel-narrow">
     {{ form.hidden_tag() }}
@@ -27,7 +29,22 @@
 
     <div class="form-section">
         <div>
-            <h2 class="form-section-title">Stream link</h2>
+            <h2 class="form-section-title">Platform</h2>
+            <p class="form-section-text">Which platform is this broadcast on?</p>
+        </div>
+        <div>
+            {% for subfield in form.platform %}
+            <div class="form-check form-check-inline">
+                {{ subfield(class="form-check-input", data_live_platform=True) }}
+                {{ subfield.label(class="form-check-label") }}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="form-section" data-platform-panel="youtube">
+        <div>
+            <h2 class="form-section-title">YouTube link</h2>
             <p class="form-section-text">Copy the link from YouTube once the live stream has been scheduled.</p>
         </div>
         <div>
@@ -35,14 +52,34 @@
         </div>
     </div>
 
-    {% if setting and setting.is_live and setting.youtube_url %}
+    <div class="form-section" data-platform-panel="facebook">
+        <div>
+            <h2 class="form-section-title">Facebook link</h2>
+            <p class="form-section-text">Copy the link to the Facebook Live video or post once it has started.</p>
+        </div>
+        <div>
+            {{ field(form.facebook_url, placeholder="https://www.facebook.com/.../videos/...", help="A facebook.com link to the live video.", inputmode="url") }}
+        </div>
+    </div>
+
+    {% if setting and setting.is_live and setting.platform == 'youtube' and setting.youtube_url %}
     <div class="form-section">
         <div>
             <h2 class="form-section-title">Preview</h2>
-            <p class="form-section-text">What visitors see on the homepage right now.</p>
+            <p class="form-section-text">What visitors see on the homepage right now (Live on YouTube).</p>
         </div>
         <div class="ratio ratio-16x9" style="border-radius:8px; overflow:hidden; background:#000;">
             <iframe src="{{ youtube_embed_url(setting.youtube_url) }}" title="Live stream preview" allowfullscreen></iframe>
+        </div>
+    </div>
+    {% elif setting and setting.is_live and setting.platform == 'facebook' and setting.facebook_url %}
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Preview</h2>
+            <p class="form-section-text">What visitors see on the homepage right now (Live on Facebook).</p>
+        </div>
+        <div class="ratio ratio-16x9" style="border-radius:8px; overflow:hidden; background:#000;">
+            <iframe src="{{ facebook_embed_url(setting.facebook_url) }}" title="Live stream preview" allowfullscreen></iframe>
         </div>
     </div>
     {% endif %}

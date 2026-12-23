@@ -2,7 +2,7 @@
 {% from "public/_page_header.html" import page_header %}
 
 {% block title %}Events - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/events.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_events }}{% endblock %}
 {% block meta_description %}See upcoming services, programs, and special events at Triumphant Assemblies of God in Accra, Ghana, and find out how to get involved.{% endblock %}
 
 {% block content %}
@@ -98,6 +98,7 @@
     <h3>{{ ev.title }}</h3>
     {% if ev.location %}<p class="program-where"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ ev.location }}</p>{% endif %}
     {% if ev.description %}<p class="program-desc">{{ ev.description }}</p>{% endif %}
+    {% if not past %}<a href="{{ url_for('main.event_ics', event_id=ev.id) }}" class="program-add-calendar"><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Add to calendar</a>{% endif %}
 </article>
 {%- endmacro %}
 
@@ -106,6 +107,7 @@
         <div class="section-head">
             <h2 class="display-heading" id="programs-title">Upcoming programs</h2>
             <p>Special services, conferences and church-wide programs. Contact the church office for details on any of them.</p>
+            <a href="{{ url_for('main.events_ics') }}" class="program-add-calendar"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Subscribe to all events</a>
         </div>
 
         {% if upcoming_events %}

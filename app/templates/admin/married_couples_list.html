@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, pager %}
+{% block title %}Married couples - Admin{% endblock %}
+{% block page_title %}Married couples{% endblock %}
+
+{% block page_intro %}Each couple gets an automatic wedding-anniversary text message to both phone numbers, sent at 10am on their wedding date every year.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.married_couple_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add couple</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">Husband</th><th scope="col">Wife</th><th scope="col">Wedding date</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for c in couples %}
+                <tr>
+                    <td><span class="cell-primary">{{ c.husband_name }}</span><span class="cell-sub">{{ c.husband_phone }}</span></td>
+                    <td><span class="cell-primary">{{ c.wife_name }}</span><span class="cell-sub">{{ c.wife_phone }}</span></td>
+                    <td class="nowrap tabular">{{ c.wedding_date.strftime('%d %b %Y') }}</td>
+                    <td>
+                        <div class="row-actions">
+                            <a href="{{ url_for('admin.married_couple_edit', couple_id=c.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                            <form action="{{ url_for('admin.married_couple_delete', couple_id=c.id) }}" method="POST" class="confirm-delete" data-confirm-message="Remove {{ c.husband_name }} &amp; {{ c.wife_name }}? This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(4, 'fa-heart', 'No married couples yet', 'Add one so they get a wedding-anniversary text every year.', url_for('admin.married_couple_add'), 'Add couple') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.married_couples_list', request.args) }}
+</section>
+{% endblock %}

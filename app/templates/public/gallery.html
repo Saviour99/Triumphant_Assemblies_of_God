@@ -2,8 +2,8 @@
 {% from "public/_page_header.html" import page_header %}
 
 {% block title %}Gallery - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/content/congregation-worship.jpg{% endblock %}
-{% block meta_description %}Photos and videos from services, programmes and events at Triumphant Assemblies of God in Dansoman, Accra, Ghana.{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_gallery }}{% endblock %}
+{% block meta_description %}Photos and videos from services, programmes and events at Triumphant Assemblies of God in Accra, Ghana.{% endblock %}
 
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}">{% endblock %}
 

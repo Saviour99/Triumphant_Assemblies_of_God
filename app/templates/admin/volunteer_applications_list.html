@@ -1,0 +1,92 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, pager, status_pill %}
+{% from "admin/_phone_links.html" import phone_links %}
+{% block title %}Volunteer Applications - Admin{% endblock %}
+{% block page_title %}Volunteer applications{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_phone_numbers.css') }}">{% endblock %}
+
+{% block page_intro %}Sent through the "Volunteer with us" form on the website, newest first.{% endblock %}
+
+{% block content %}
+{% set pill_class = {'new': 'pending', 'contacted': 'active', 'archived': 'inactive'} %}
+{% set pill_label = {'new': 'New', 'contacted': 'Contacted', 'archived': 'Archived'} %}
+<section class="panel panel-table">
+    <div class="filter-bar" role="navigation" aria-label="Filter volunteer applications">
+        <div class="filter-group">
+            <span class="filter-group-label">Show</span>
+            <div class="segmented">
+                <a href="{{ url_for('admin.volunteer_applications_list') }}" class="{% if not status_filter %}active{% endif %}" {% if not status_filter %}aria-current="true"{% endif %}>All</a>
+                <a href="{{ url_for('admin.volunteer_applications_list', status='new') }}" class="{% if status_filter == 'new' %}active{% endif %}" {% if status_filter == 'new' %}aria-current="true"{% endif %}>New{% if counts.new %} <span class="badge rounded-pill text-bg-warning">{{ counts.new }}</span>{% endif %}</a>
+                <a href="{{ url_for('admin.volunteer_applications_list', status='contacted') }}" class="{% if status_filter == 'contacted' %}active{% endif %}" {% if status_filter == 'contacted' %}aria-current="true"{% endif %}>Contacted</a>
+                <a href="{{ url_for('admin.volunteer_applications_list', status='archived') }}" class="{% if status_filter == 'archived' %}active{% endif %}" {% if status_filter == 'archived' %}aria-current="true"{% endif %}>Archived</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">Received</th><th scope="col">From</th><th scope="col">Phone</th><th scope="col">Ministry</th><th scope="col">Availability / message</th><th scope="col">Status</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for a in applications %}
+                <tr>
+                    <td class="nowrap" style="vertical-align:top;">{{ a.created_at.strftime('%d %b %Y') }}</td>
+                    <td style="vertical-align:top; min-width:200px;">
+                        <span class="cell-primary">{{ a.full_name }}</span>
+                        <a href="mailto:{{ a.email }}" class="cell-sub">{{ a.email }}</a>
+                    </td>
+                    <td class="nowrap tabular" style="vertical-align:top;">
+                        {{ phone_links(a.phone) }}
+                    </td>
+                    <td style="vertical-align:top; min-width:160px;">
+                        {% if a.ministry %}{{ a.ministry.name }}{% else %}<span class="cell-muted">Other / not sure yet</span>{% endif %}
+                    </td>
+                    <td class="cell-message" style="vertical-align:top;">
+                        {% if a.availability_note %}<p class="mb-1"><strong>Availability:</strong> {{ a.availability_note }}</p>{% endif %}
+                        {% if a.message %}<p class="mb-0">{{ a.message }}</p>{% endif %}
+                        {% if not a.availability_note and not a.message %}<span class="cell-muted">–</span>{% endif %}
+                    </td>
+                    <td class="nowrap">
+                        {{ status_pill(pill_class.get(a.status, 'inactive'), pill_label.get(a.status, a.status|title)) }}
+                    </td>
+                    <td>
+                        <div class="row-actions">
+                            {% if a.status != 'contacted' %}
+                            <form action="{{ url_for('admin.volunteer_application_contacted', application_id=a.id) }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="back_status" value="{{ status_filter }}">
+                                <button type="submit" class="btn btn-sm btn-admin-gold">Mark contacted</button>
+                            </form>
+                            {% endif %}
+                            {% if a.status != 'archived' %}
+                            <form action="{{ url_for('admin.volunteer_application_archive', application_id=a.id) }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="back_status" value="{{ status_filter }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet">Archive</button>
+                            </form>
+                            {% else %}
+                            <form action="{{ url_for('admin.volunteer_application_reopen', application_id=a.id) }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="back_status" value="{{ status_filter }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet">Reopen</button>
+                            </form>
+                            {% endif %}
+                            <form action="{{ url_for('admin.volunteer_application_delete', application_id=a.id) }}" method="POST" class="confirm-delete" data-confirm-message="Delete {{ a.full_name }}'s volunteer application? This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {% if status_filter == 'new' %}
+                {{ empty_row(7, 'fa-circle-check', 'No new applications', 'New volunteer applications from the website will appear here.') }}
+                {% else %}
+                {{ empty_row(7, 'fa-hands-holding-child', 'No volunteer applications yet', 'Applications sent from the Volunteer page will appear here.') }}
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.volunteer_applications_list', request.args) }}
+</section>
+{% endblock %}

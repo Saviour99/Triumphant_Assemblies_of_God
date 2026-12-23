@@ -2,7 +2,7 @@
 {% from "public/_page_header.html" import page_header %}
 
 {% block title %}Giving - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/giving.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_giving }}{% endblock %}
 {% block meta_description %}Give securely online to Triumphant Assemblies of God. Pay tithes, offerings, and missions support through Paystack.{% endblock %}
 
 {% block content %}
@@ -43,20 +43,21 @@
                 <div class="giving-card">
                     <h2 class="display-heading giving-title">Your gift</h2>
                     {% if giving_enabled %}
+                    <p class="required-note">Fields marked <span class="required-asterisk" aria-hidden="true">*</span> are required.</p>
                     <div id="givingAlert"></div>
-                    <form id="givingForm" data-paystack-key="{{ paystack_public_key }}" data-thank-you-url="{{ url_for('main.giving_thank_you') }}">
+                    <form id="givingForm" data-paystack-key="{{ paystack_public_key }}" data-thank-you-url="{{ url_for('main.giving_thank_you') }}" novalidate>
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label for="givingAmount" class="form-label">Amount (GHS)</label>
+                                <label for="givingAmount" class="form-label">Amount (GHS) <span class="required-asterisk" aria-hidden="true">*</span></label>
                                 <div class="input-group">
                                     <span class="input-group-text">₵</span>
-                                    <input type="number" class="form-control" id="givingAmount" placeholder="Enter Amount" step="0.01" min="0" required>
+                                    <input type="number" class="form-control" id="givingAmount" placeholder="Enter Amount" step="0.01" min="0" required data-required-message="Please enter the amount you'd like to give.">
                                 </div>
                             </div>
 
                             <div class="col-md-6 mb-3">
-                                <label for="givingType" class="form-label">Giving Type</label>
-                                <select class="form-select" id="givingType" required>
+                                <label for="givingType" class="form-label">Giving Type <span class="required-asterisk" aria-hidden="true">*</span></label>
+                                <select class="form-select" id="givingType" required data-required-message="Please select a giving type.">
                                     <option value="">Select giving type</option>
                                     <option value="tithe">Tithe</option>
                                     <option value="offering">Offering</option>
@@ -69,13 +70,13 @@
 
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label for="donorName" class="form-label">Full Name</label>
-                                <input type="text" class="form-control" id="donorName" placeholder="Enter Fullname" required>
+                                <label for="donorName" class="form-label">Full Name <span class="required-asterisk" aria-hidden="true">*</span></label>
+                                <input type="text" class="form-control" id="donorName" placeholder="Enter Fullname" required data-required-message="Please enter your full name.">
                             </div>
 
                             <div class="col-md-6 mb-3">
-                                <label for="donorEmail" class="form-label">Email Address</label>
-                                <input type="email" class="form-control" id="donorEmail" placeholder="Enter a valid Email" required>
+                                <label for="donorEmail" class="form-label">Email Address <span class="required-asterisk" aria-hidden="true">*</span></label>
+                                <input type="email" class="form-control" id="donorEmail" placeholder="Enter a valid Email" required data-required-message="Please enter a valid email address.">
                             </div>
                         </div>
 

@@ -1,0 +1,47 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}{{ 'Edit' if couple else 'Add' }} married couple - Admin{% endblock %}
+{% block page_title %}{{ 'Edit married couple' if couple else 'Add married couple' }}{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.married_couples_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All married couples</a>{% endblock %}
+
+{% block content %}
+<form method="POST" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Husband</h2>
+        </div>
+        <div>
+            {{ field(form.husband_name) }}
+            {{ field(form.husband_phone, placeholder='050 111 6130') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Wife</h2>
+        </div>
+        <div>
+            {{ field(form.wife_name) }}
+            {{ field(form.wife_phone, placeholder='050 111 6130') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Wedding date</h2>
+            <p class="form-section-text">The anniversary text is sent every year on this month and day, at 10am.</p>
+        </div>
+        <div>
+            {{ field(form.wedding_date) }}
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">{{ 'Save changes' if couple else 'Add couple' }}</button>
+        <a href="{{ url_for('admin.married_couples_list') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

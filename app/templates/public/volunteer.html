@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "public/_page_header.html" import page_header %}
+
+{% block title %}Volunteer With Us - Triumphant Assemblies of God (TAG){% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_ministries }}{% endblock %}
+{% block meta_description %}Volunteer at Triumphant Assemblies of God. Tell us which ministry you'd like to serve in and we'll connect you with the right people.{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+{% call page_header(self.page_banner_image()) %}
+        <h1>Volunteer With Us</h1>
+        <p class="lead">Use your gifts to serve God and your church family</p>
+{% endcall %}
+
+<!-- =============================================
+     VOLUNTEER
+============================================= -->
+<section id="volunteer">
+  <div class="container">
+    <div class="row g-4">
+      <!-- Info -->
+      <div class="col-lg-5 reveal-left">
+        <div class="contact-info-card">
+          <h3 class="card-heading">Why volunteer?</h3>
+          <div class="contact-item">
+            <div class="contact-item-icon"><i class="fa-solid fa-hands-holding-child" aria-hidden="true"></i></div>
+            <div class="contact-item-text">
+              <h6>Grow spiritually</h6>
+              <p>Serving alongside others deepens your walk with God.</p>
+            </div>
+          </div>
+          <div class="contact-item">
+            <div class="contact-item-icon"><i class="fa-solid fa-people-group" aria-hidden="true"></i></div>
+            <div class="contact-item-text">
+              <h6>Build relationships</h6>
+              <p>Connect with a ministry team and the wider church family.</p>
+            </div>
+          </div>
+          <div class="contact-item">
+            <div class="contact-item-icon"><i class="fa-solid fa-heart" aria-hidden="true"></i></div>
+            <div class="contact-item-text">
+              <h6>Make a difference</h6>
+              <p>Every gift and skill has a place in the work of the church.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Volunteer Form -->
+      <div class="col-lg-7 reveal-right">
+        <div class="contact-form-card">
+          <h3 class="card-heading">Tell us about yourself</h3>
+          <form id="volunteerForm" action="/volunteer" method="POST" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="volunteerName" class="form-label-custom">Full Name</label>
+                <input type="text" class="form-control form-control-custom" id="volunteerName" name="full_name" placeholder="Kofi Mensah" required aria-required="true" autocomplete="name" />
+                <span class="field-error" id="volunteerNameError"></span>
+              </div>
+              <div class="col-md-6">
+                <label for="volunteerEmail" class="form-label-custom">Email Address</label>
+                <input type="email" class="form-control form-control-custom" id="volunteerEmail" name="email" placeholder="kofi@example.com" required aria-required="true" autocomplete="email" />
+                <span class="field-error" id="volunteerEmailError"></span>
+              </div>
+              <div class="col-md-6">
+                <label for="volunteerPhone" class="form-label-custom">Phone Number</label>
+                <input type="tel" class="form-control form-control-custom" id="volunteerPhone" name="phone" placeholder="+233 20 000 0000" autocomplete="tel" />
+                <span class="field-error" id="volunteerPhoneError"></span>
+              </div>
+              <div class="col-md-6">
+                <label for="volunteerMinistry" class="form-label-custom">Which ministry?</label>
+                <select class="form-control form-control-custom" id="volunteerMinistry" name="ministry">
+                  <option value="other" selected>Other / not sure yet</option>
+                  {% for ministry in ministries %}
+                  <option value="{{ ministry.slug }}">{{ ministry.name }}</option>
+                  {% endfor %}
+                </select>
+                <span class="field-error" id="volunteerMinistryError"></span>
+              </div>
+              <div class="col-12">
+                <label for="volunteerAvailability" class="form-label-custom">When are you available?</label>
+                <textarea class="form-control form-control-custom" id="volunteerAvailability" name="availability_note" rows="2" placeholder="e.g. Weekday evenings, Sunday mornings..." maxlength="500"></textarea>
+                <span class="field-error" id="volunteerAvailabilityError"></span>
+              </div>
+              <div class="col-12">
+                <label for="volunteerMessage" class="form-label-custom">Anything else you'd like us to know?</label>
+                <textarea class="form-control form-control-custom" id="volunteerMessage" name="message" rows="4" placeholder="Share a skill, past experience, or a question for the team..." maxlength="2000"></textarea>
+                <span class="field-error" id="volunteerMessageError"></span>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn-primary-gold">
+                  <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send My Interest
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Volunteer page dropdown pre-select (?ministry=<slug>) is wired in static/js/main.js: initializeVolunteerPageButtons(). -->
+
+{% endblock %}

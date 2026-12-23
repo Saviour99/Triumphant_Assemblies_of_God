@@ -27,8 +27,22 @@
         </dd></div>
         <div><dt>From</dt><dd>{{ nl_from }}</dd></div>
         <div><dt>Replies go to</dt><dd>{{ nl_reply_to or '–' }}</dd></div>
+        {% if pdf_attachment %}
+        <div><dt>Attachment</dt><dd>
+            <a href="{{ pdf_attachment.url }}" target="_blank" rel="noopener"><i class="fa-regular fa-file-pdf" aria-hidden="true"></i> {{ pdf_attachment.filename }}</a>
+            <span class="cell-muted">({{ pdf_attachment.size|filesizeformat }})</span> &mdash;
+            <span class="cell-muted">linked in the email, not emailed as a real attachment</span>
+        </dd></div>
+        {% endif %}
     </dl>
     <p class="panel-note nl-note-flat">New website sign-ups are added to the Resend audience first. People who unsubscribed stay unsubscribed.</p>
+    {% if pdf_attachment %}
+    <form method="POST" action="{{ url_for('admin.newsletter_remove_pdf', campaign_id=campaign.id) }}" class="m-0 mb-3 confirm-delete" data-confirm-message="Remove this attachment? It will no longer be linked from the email.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('admin.newsletter_confirm', campaign_id=campaign.id) }}">
+        <button type="submit" class="btn btn-admin-quiet btn-sm"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove attachment</button>
+    </form>
+    {% endif %}
 
     <div class="panel-body">
         <div class="form-check nl-confirm-check">

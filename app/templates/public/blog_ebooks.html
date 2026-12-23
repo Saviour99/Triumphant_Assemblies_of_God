@@ -1,26 +1,37 @@
 {% extends "base.html" %}
 {% from "public/_page_header.html" import page_header %}
-{% from "public/_ebook_card.html" import ebook_card %}
+{# "with context" — ebook_card() reads current_user to decide whether to
+   show the guest email field; an imported macro can't see it otherwise. #}
+{% from "public/_ebook_card.html" import ebook_card with context %}
 
-{% block title %}{{ category|title }} E-Books - Triumphant Assemblies of God (TAG){% endblock %}
+{% block title %}{{ (category_obj.name if category_obj else category)|title }} E-Books - Triumphant Assemblies of God (TAG){% endblock %}
 {% block page_banner_image %}img/pages/ebooks.jpg{% endblock %}
-{% block meta_description %}{% if category == 'worship' %}A curated reading list of Christian worship e-books recommended by Triumphant Assemblies of God, with the title, author, and a summary of each.{% else %}A curated reading list of Christian leadership e-books recommended by Triumphant Assemblies of God, with the title, author, and a summary of each.{% endif %}{% endblock %}
+{% block meta_description %}A curated reading list of Christian {{ (category_obj.name if category_obj else category)|lower }} e-books recommended by Triumphant Assemblies of God, with the title, author, and a summary of each.{% endblock %}
 
 {% block content %}
 
 {% call page_header(self.page_banner_image()) %}
-        <h1>{{ category|title }}</h1>
+        <h1>{{ (category_obj.name if category_obj else category)|title }}</h1>
         <p class="lead">A short reading list on Christian {{ category }}</p>
 {% endcall %}
 
 <section class="blog-section">
     <div class="container">
+        {% if categories %}
+        <div class="ebook-category-chips mb-4" role="tablist" aria-label="E-book categories">
+            {% for c in categories %}
+                <a href="{{ url_for('main.blog_ebook_category', slug=c.slug) }}"
+                   class="btn btn-sm {{ 'btn-gold' if c.slug == category else 'btn-outline-primary' }}"
+                   role="tab" aria-selected="{{ 'true' if c.slug == category else 'false' }}">{{ c.name }}</a>
+            {% endfor %}
+        </div>
+        {% endif %}
         <div class="row">
             <div class="col-lg-8">
                 {% for e in ebooks %}
-                    {{ ebook_card(e) }}
+                    {{ ebook_card(e, purchased_ids) }}
                 {% else %}
-                <div class="alert alert-info">No {{ category }} e-books have been added yet.</div>
+                <div class="alert alert-info">No {{ (category_obj.name if category_obj else category) }} e-books have been added yet.</div>
                 {% endfor %}
             </div>
 
@@ -30,5 +41,8 @@
         </div>
     </div>
 </section>
+
+{% if paystack_public_key %}<script src="https://js.paystack.co/v1/inline.js"></script>{% endif %}
+<!-- The e-book purchase flow (Paystack popup, verify, inline download link) lives in static/js/main.js: initializeEbookPurchase(). -->
 
 {% endblock %}

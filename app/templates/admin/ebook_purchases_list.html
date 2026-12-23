@@ -1,0 +1,65 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill, pager %}
+{% block title %}E-book purchases - Admin{% endblock %}
+{% block page_title %}E-book purchases{% endblock %}
+
+{% block page_intro %}Every Paystack-paid e-book order, guest or member. Pending rows are awaiting payment confirmation; failed means the amount/currency check didn't match.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.ebooks_list') }}" class="btn btn-admin-quiet"><i class="fa-solid fa-book" aria-hidden="true"></i> Back to e-books</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="filter-bar" role="navigation" aria-label="Filter purchases">
+        <div class="filter-group">
+            <span class="filter-group-label">Status</span>
+            <div class="segmented">
+                <a href="{{ url_for('admin.ebook_purchases_list') }}" class="{% if not status_filter %}active{% endif %}" {% if not status_filter %}aria-current="true"{% endif %}>All</a>
+                <a href="{{ url_for('admin.ebook_purchases_list', status='completed') }}" class="{% if status_filter == 'completed' %}active{% endif %}" {% if status_filter == 'completed' %}aria-current="true"{% endif %}>Completed</a>
+                <a href="{{ url_for('admin.ebook_purchases_list', status='pending') }}" class="{% if status_filter == 'pending' %}active{% endif %}" {% if status_filter == 'pending' %}aria-current="true"{% endif %}>Pending</a>
+                <a href="{{ url_for('admin.ebook_purchases_list', status='failed') }}" class="{% if status_filter == 'failed' %}active{% endif %}" {% if status_filter == 'failed' %}aria-current="true"{% endif %}>Failed</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-head">
+        <h2 class="panel-title">
+            {{ pagination.total }} order{{ 's' if pagination.total != 1 }}
+            <span class="panel-sub">{{ (status_filter|title ~ ' only') if status_filter else 'Every status' }}</span>
+        </h2>
+        <div class="text-end">
+            <span class="panel-sub mt-0">Total shown</span>
+            <span class="total-figure">₵{{ '{:,.2f}'.format(filtered_total) }}</span>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table-admin">
+            <thead><tr><th scope="col">Date</th><th scope="col">Buyer</th><th scope="col">E-book</th><th scope="col" class="num">Amount</th><th scope="col">Status</th><th scope="col">Reference</th></tr></thead>
+            <tbody>
+                {% for p in purchases %}
+                <tr>
+                    <td class="nowrap">{{ p.created_at.strftime('%d %b %Y') }}<span class="cell-sub tabular">{{ p.created_at.strftime('%H:%M') }}</span></td>
+                    <td>
+                        {% if p.member_id %}
+                            <a href="{{ url_for('admin.member_profile', member_id=p.member_id) }}">{{ p.member.full_name if p.member else 'Member' }}</a>
+                            <span class="cell-sub">{{ p.email }}</span>
+                        {% else %}
+                            <span class="cell-primary">{{ p.email }}</span>
+                            <span class="cell-sub">Guest</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ p.ebook.title if p.ebook else 'Deleted e-book' }}</td>
+                    <td class="num">₵{{ '{:,.2f}'.format(p.ebook.price_ghs or 0) if p.ebook else '0.00' }}</td>
+                    <td>{{ status_pill(p.status) }}</td>
+                    <td class="cell-sub nowrap">{{ p.paystack_reference or '—' }}</td>
+                </tr>
+                {% else %}
+                {{ empty_row(6, 'fa-filter', 'No purchases match this filter', 'Try a different status.' if status_filter else 'Paid e-book orders will appear here once someone buys one.', url_for('admin.ebook_purchases_list') if status_filter else None, 'Clear filter') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager(pagination, url_for, 'admin.ebook_purchases_list', request.args) }}
+</section>
+{% endblock %}

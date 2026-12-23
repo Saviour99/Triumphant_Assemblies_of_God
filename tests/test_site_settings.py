@@ -67,7 +67,7 @@ def test_empty_table_renders_defaults(client):
     assert 'Su 07:00-10:30' in ld['openingHours']
     assert 'sameAs' not in ld  # no social links configured by default
     contact = client.get('/contact').get_data(as_text=True)
-    assert 'Dansoman' in contact and 'Zuman' not in contact
+    assert 'Gbebu' in contact and 'Zuman' not in contact
     assert 'www.facebook.com"' not in contact  # no placeholder social links
 
 

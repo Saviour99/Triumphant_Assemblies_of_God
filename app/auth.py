@@ -9,6 +9,7 @@ import uuid
 from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
 from flask_login import login_user, logout_user, current_user
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 
 from app import db, limiter
@@ -17,15 +18,16 @@ from app.email_utils import send_password_reset
 from app.media import optimise_new_image
 from app.forms import (
     MemberRegisterForm, MemberLoginForm,
-    MemberForgotPasswordForm, MemberResetPasswordForm, MemberAvatarForm
+    MemberForgotPasswordForm, MemberResetPasswordForm, MemberAvatarForm, MemberProfileForm
 )
-from app.models import Member, Giving
+from app.ministries import get_published_ministries
+from app.models import Member, Giving, Ministry
 from app.member_codes import commit_new_member
 from app.security import (
     safe_next_url, external_url, password_fingerprint, fingerprints_match,
     burn_password_check, bind_session_to_password
 )
-from app.utils import sanitize_text, is_valid_image_file
+from app.utils import sanitize_text, is_valid_image_file, smart_name_case
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/members')
 
@@ -81,6 +83,19 @@ def _notify_new_member(member):
         return None
 
 
+def _send_welcome_sms(member):
+    """Best-effort welcome text, sent synchronously (the HTTP call to
+    Vynfy has its own short timeout — see app/vynfy_client.py). Never
+    raises and never blocks/breaks registration: a failure here is only
+    logged, exactly like _notify_new_member above. Skips silently if the
+    member has no phone number (app.sms_notifications.send_welcome_sms)."""
+    try:
+        from app.sms_notifications import send_welcome_sms
+        send_welcome_sms(member)
+    except Exception as exc:  # noqa: BLE001
+        current_app.logger.error(f'welcome SMS failed: {type(exc).__name__}')
+
+
 @auth_bp.route('/register', methods=['GET', 'POST'])
 @limiter.limit('5 per hour', methods=['POST'])
 def register():
@@ -91,18 +106,39 @@ def register():
         return redirect(url_for('auth.profile'))
 
     form = MemberRegisterForm()
+    form.ministry.choices = [('', "No preference — I'll decide later")] + [
+        (m['slug'], m['name']) for m in get_published_ministries()
+    ]
     if form.validate_on_submit():
         email = form.email.data.lower().strip()
         if not Member.query.filter_by(email=email).first():
+            ministry_id = None
+            if form.ministry.data:
+                ministry = Ministry.query.filter_by(slug=form.ministry.data, is_published=True).first()
+                ministry_id = ministry.id if ministry else None
             member = Member(
-                full_name=sanitize_text(form.full_name.data, single_line=True),
+                full_name=smart_name_case(sanitize_text(form.full_name.data, single_line=True)),
                 email=email,
-                phone=form.phone.data.strip() if form.phone.data else None
+                phone=sanitize_text(form.phone.data, single_line=True, max_length=50) or None,
+                date_of_birth=form.date_of_birth.data,
+                ministry_id=ministry_id
             )
             member.set_password(form.password.data)
             db.session.add(member)
-            commit_new_member(member)  # Member ID assigned on insert (app/member_codes.py)
-            _notify_new_member(member)  # background alert to MAIL_NOTIFY_TO; never raises
+            try:
+                commit_new_member(member)  # Member ID assigned on insert (app/member_codes.py)
+            except IntegrityError:
+                # Two submissions for the same email raced past the check
+                # above — the DB's UNIQUE constraint on members.email is
+                # the real guardrail (same reasoning as devotion_add's
+                # UNIQUE-on-devotion_date race). Whoever loses the race
+                # falls through to the same generic flash below, never a
+                # 500 — and the response still can't be used to tell
+                # whether the email was already registered.
+                db.session.rollback()
+            else:
+                _notify_new_member(member)  # background alert to MAIL_NOTIFY_TO; never raises
+                _send_welcome_sms(member)  # best-effort; never raises or blocks registration
         # Same response whether or not the email was already registered, so
         # the form can't be used to discover who has an account.
         flash('Registration received. Please log in. If you already had an account '
@@ -149,6 +185,24 @@ def logout():
 @member_required
 def profile():
     form = MemberAvatarForm()
+    details_form = MemberProfileForm(obj=current_user)
+    submitted = request.form.get('form_name') if request.method == 'POST' else None
+
+    if submitted == 'details':
+        if details_form.validate_on_submit():
+            current_user.date_of_birth = details_form.date_of_birth.data
+            db.session.commit()
+            flash('Profile details updated.', 'success')
+        else:
+            for errors in details_form.errors.values():
+                for err in errors:
+                    flash(err, 'danger')
+        return redirect(url_for('auth.profile'))
+
+    # Anything that isn't explicitly the details form is treated as the
+    # avatar form, same as before this route also handled 'details' —
+    # keeps old clients/tests that post the avatar form without a
+    # form_name field working unchanged.
     if form.validate_on_submit():
         if form.avatar.data:
             if not is_valid_image_file(form.avatar.data):
@@ -179,7 +233,7 @@ def profile():
         page=page, per_page=10, error_out=False
     )
     return render_template(
-        'auth/profile.html', member=current_user, form=form,
+        'auth/profile.html', member=current_user, form=form, details_form=details_form,
         pagination=pagination, donations=pagination.items
     )
 

@@ -2,8 +2,8 @@
 {% from "public/_page_header.html" import page_header %}
 
 {% block title %}Ministries - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/ministries.jpg{% endblock %}
-{% block meta_description %}Explore TAG's ministries in Accra: Children's Ministry, Youth Ministry, and the Women's and Men's Fellowships, each dedicated to spiritual growth and community service.{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_ministries }}{% endblock %}
+{% block meta_description %}Explore the ministries of Triumphant Assemblies of God in Accra, from children and youth to worship, outreach and leadership development, each dedicated to spiritual growth and community service.{% endblock %}
 
 {% block content %}
 
@@ -23,10 +23,14 @@
         <ul class="ministry-index">
             {% for ministry in ministries %}
             <li class="ministry-entry">
-                <span class="ministry-entry-icon" aria-hidden="true"><i class="fas {{ ministry.icon }}"></i></span>
+                <span class="ministry-entry-icon" aria-hidden="true"><i class="fas {{ ministry.icon or 'fa-hands-praying' }}"></i></span>
                 <h3>{{ ministry.name }}</h3>
-                <p>{{ ministry.description }}</p>
-                <a href="{{ url_for('main.contact') }}" class="text-link">Ask about {{ ministry.name }}</a>
+                <p>{{ ministry.short_description }}</p>
+                <a href="{{ url_for('main.ministry_detail', slug=ministry.slug) }}" class="text-link">Know more about {{ ministry.name }}</a>
+            </li>
+            {% else %}
+            <li class="ministry-entry">
+                <p>Ministries will be listed here shortly.</p>
             </li>
             {% endfor %}
         </ul>
@@ -50,7 +54,7 @@
                     <li>Use your talents for God's glory</li>
                     <li>Make a real difference</li>
                 </ul>
-                <a href="{{ url_for('main.contact') }}" class="btn-primary-gold">Tell us you'd like to serve</a>
+                <a href="{{ url_for('main.volunteer') }}" class="btn-primary-gold">Tell us you'd like to serve</a>
             </div>
             <div class="col-lg-6">
                 <img src="{{ url_for('static', filename='img/content/volunteers-joy.jpg') }}" alt="Smiling church members holding Bibles and books together" class="photo-frame" loading="lazy" width="1200" height="800">

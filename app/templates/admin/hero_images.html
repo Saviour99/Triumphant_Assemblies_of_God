@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}Hero images - Admin{% endblock %}
+{% block page_title %}Hero images{% endblock %}
+
+{% block page_intro %}The background image behind the homepage hero and every inner page's banner. Leave any image blank to keep what's currently shown; only the ones you choose a file for are replaced.{% endblock %}
+
+{% block content %}
+<form method="POST" enctype="multipart/form-data" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    {% for row in rows %}
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">{{ row.label }}</h2>
+        </div>
+        <div>
+            <div class="file-current">
+                <span class="preview-frame media-frame media-frame--16x9">
+                    <img class="media-frame__img" src="{{ url_for('static', filename=row.current_path) }}" alt="Current hero image for {{ row.label }}" width="320" height="180">
+                    <span class="media-frame__fallback" aria-hidden="true"><i class="fa-solid fa-panorama"></i></span>
+                </span>
+                <span class="cell-muted">Current image</span>
+            </div>
+            {{ field(row.field, label='Replace image', optional=True, accept="image/jpeg,image/png,image/webp") }}
+        </div>
+    </div>
+    {% endfor %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">Save changes</button>
+    </div>
+</form>
+{% endblock %}

@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/payment.css') }}">
 {% endblock %}
 {% block body_class %}page-payment{% endblock %}
-{% block page_banner_image %}img/pages/payment.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_payment }}{% endblock %}
 {% block footer_band %}{% endblock %}
 
 {% block content %}

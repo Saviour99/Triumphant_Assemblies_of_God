@@ -3,7 +3,7 @@
 {% from "public/_testimony_card.html" import testimony_card %}
 
 {% block title %}Testimonies - Triumphant Assemblies of God (TAG){% endblock %}
-{% block page_banner_image %}img/pages/testimonies.jpg{% endblock %}
+{% block page_banner_image %}{{ church_info.hero_image_testimonies }}{% endblock %}
 {% block meta_description %}Read testimonies from members of Triumphant Assemblies of God about how faith and community have made a difference in their lives.{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/testimonies.css') }}">{% endblock %}
 

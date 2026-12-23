@@ -1,0 +1,79 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}{{ 'Edit' if ministry else 'Add' }} Ministry - Admin{% endblock %}
+{% block page_title %}{{ 'Edit ministry' if ministry else 'Add ministry' }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_executives.css') }}">{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.ministries_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All ministries</a>{% endblock %}
+
+{% block content %}
+{% set current_image = url_for('static', filename=ministry.image_filename) if ministry and ministry.image_filename else None %}
+<form method="POST" enctype="multipart/form-data" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Ministry</h2>
+            <p class="form-section-text">Name and short description shown on the public /ministries page.</p>
+        </div>
+        <div>
+            {{ field(form.name) }}
+            {{ field(form.slug, optional=True, help='Used in the ministry\'s web address, e.g. /ministries/youth-ministry. Leave blank to generate it from the name.', placeholder='e.g. youth-ministry') }}
+            {{ field(form.short_description, rows=3, help='Shown on the ministries listing card. Keep it to a sentence or two.') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Know more page</h2>
+            <p class="form-section-text">Longer content shown on this ministry's own page.</p>
+        </div>
+        <div>
+            {{ field(form.detail_content, optional=True, rows=10, help="Leave a blank line between paragraphs. Start a line with \"- \" for a bullet point, and **two asterisks** make text bold (handy as a sub-heading).") }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Icon &amp; image</h2>
+            <p class="form-section-text">Either is optional; the listing card falls back to a generic icon if neither is set.</p>
+        </div>
+        <div>
+            {{ field(form.icon, optional=True, help='A Font Awesome icon class, e.g. "fa-children" or "fa-people-group" (used as: <i class="fa-solid ICON">).', placeholder='fa-children') }}
+            {% if current_image %}
+            <div class="ex-admin-current">
+                <span class="preview-frame media-frame"><img class="media-frame__img" src="{{ current_image }}" alt="Current image for {{ ministry.name }}" width="112" height="140"></span>
+                <div class="field mb-0">
+                    <div class="form-check">
+                        {{ form.remove_image(class="form-check-input") }}
+                        {{ form.remove_image.label(class="form-check-label") }}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {{ field(form.image, label=('Replace image' if current_image else 'Image'), optional=True, help='JPG, PNG or GIF, up to 2 MB.', accept='image/jpeg,image/png,image/gif') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">On the website</h2>
+            <p class="form-section-text">Lower numbers show first. You can also use the arrows on the list.</p>
+        </div>
+        <div>
+            {{ field(form.display_order, help='0 to 9999.', type='number', min='0', max='9999', inputmode='numeric') }}
+            <div class="field">
+                <div class="form-check">
+                    {{ form.is_published(class="form-check-input") }}
+                    {{ form.is_published.label(class="form-check-label") }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">{{ 'Save changes' if ministry else 'Add ministry' }}</button>
+        <a href="{{ url_for('admin.ministries_list') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

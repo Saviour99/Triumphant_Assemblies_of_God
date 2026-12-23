@@ -324,20 +324,135 @@ function getCsrfToken() {
     return meta ? meta.content : '';
 }
 
+// ============ CLIENT-SIDE FIELD VALIDATION ============
+// Shared by the Contact, Prayer Request and Volunteer forms. Each of these
+// forms already carried a <span class="field-error"> next to every input
+// (and `novalidate` on the <form>, deliberately disabling the browser's
+// own popup validation) but nothing ever populated them — a submit fired
+// straight off to the server with whatever was typed, valid or not, and
+// the visitor only learned something was wrong from one generic toast
+// after the round trip. This validates in place, fills in the matching
+// field-error span, and aborts the submit (no network request at all)
+// until every field passes. The server keeps the same checks independently
+// (app/routes.py) — this is about visitor experience, not the security
+// boundary, which was already enforced server-side (required fields,
+// email format, CSRF, rate limiting, parameterised queries).
+const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_CHARS_RE = /^[0-9+\-()\s]+$/;
+
+function setFieldError(fieldId, message) {
+    const input = document.getElementById(fieldId);
+    const errorEl = document.getElementById(fieldId + 'Error');
+    if (input) input.classList.toggle('is-invalid', !!message);
+    if (errorEl) errorEl.textContent = message || '';
+}
+
+function validateRequiredText(fieldId, label, minLength) {
+    const input = document.getElementById(fieldId);
+    const value = (input ? input.value : '').trim();
+    if (!value) {
+        setFieldError(fieldId, `${label} is required.`);
+        return false;
+    }
+    if (minLength && value.length < minLength) {
+        setFieldError(fieldId, `${label} must be at least ${minLength} characters (${value.length} so far).`);
+        return false;
+    }
+    setFieldError(fieldId, '');
+    return true;
+}
+
+function validateEmailField(fieldId) {
+    const input = document.getElementById(fieldId);
+    const value = (input ? input.value : '').trim();
+    if (!value) {
+        setFieldError(fieldId, 'Email address is required.');
+        return false;
+    }
+    if (!EMAIL_FORMAT_RE.test(value)) {
+        setFieldError(fieldId, 'Enter a valid email address, e.g. name@example.com.');
+        return false;
+    }
+    setFieldError(fieldId, '');
+    return true;
+}
+
+// Phone is optional on every one of these forms — an empty value is valid;
+// once something is typed, it has to look like a real phone number.
+function validateOptionalPhoneField(fieldId) {
+    const input = document.getElementById(fieldId);
+    const value = (input ? input.value : '').trim();
+    if (!value) {
+        setFieldError(fieldId, '');
+        return true;
+    }
+    const digitCount = value.replace(/\D/g, '').length;
+    if (!PHONE_CHARS_RE.test(value) || digitCount < 9 || digitCount > 15) {
+        setFieldError(fieldId, 'Enter a valid phone number (digits only, e.g. +233 20 000 0000).');
+        return false;
+    }
+    setFieldError(fieldId, '');
+    return true;
+}
+
+function validateRequiredSelect(fieldId, label) {
+    const input = document.getElementById(fieldId);
+    const value = (input ? input.value : '').trim();
+    if (!value) {
+        setFieldError(fieldId, `Please choose a ${label}.`);
+        return false;
+    }
+    setFieldError(fieldId, '');
+    return true;
+}
+
+function focusFirstInvalid(form) {
+    const first = form.querySelector('.is-invalid');
+    if (first) first.focus();
+}
+
+function clearFieldErrors(form) {
+    form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+    form.querySelectorAll('.field-error').forEach(el => { el.textContent = ''; });
+}
+
+// Clears a single field's error the moment the visitor edits it, instead
+// of leaving the red state up until their next submit attempt.
+function clearErrorOnEdit(form) {
+    const handler = function(e) {
+        if (e.target.classList && e.target.classList.contains('is-invalid')) {
+            setFieldError(e.target.id, '');
+        }
+    };
+    form.addEventListener('input', handler);
+    form.addEventListener('change', handler);
+}
+
 // Prayer Request Form
 function initializePrayerForm() {
     const prayerForm = document.getElementById('prayerForm');
     if (prayerForm) {
+        clearErrorOnEdit(prayerForm);
         prayerForm.addEventListener('submit', async function(e) {
             e.preventDefault();
-            
+
+            const validName = validateRequiredText('prayerName', 'Name');
+            const validEmail = validateEmailField('prayerEmail');
+            const validTopic = validateRequiredSelect('prayerTopic', 'prayer topic');
+            const validMessage = validateRequiredText('prayerMessage', 'Message', 10);
+            if (!validName || !validEmail || !validTopic || !validMessage) {
+                focusFirstInvalid(prayerForm);
+                showNotification('Please fix the highlighted fields before sending.', 'error');
+                return;
+            }
+
             const formData = {
                 name: document.getElementById('prayerName').value,
                 email: document.getElementById('prayerEmail').value,
                 topic: document.getElementById('prayerTopic').value,
                 message: document.getElementById('prayerMessage').value
             };
-            
+
             try {
                 const response = await fetch('/api/prayer-request', {
                     method: 'POST',
@@ -353,6 +468,7 @@ function initializePrayerForm() {
                 if (response.ok) {
                     showNotification('Prayer request submitted successfully!', 'success');
                     prayerForm.reset();
+                    clearFieldErrors(prayerForm);
                 } else {
                     showNotification(data.message || 'Error submitting prayer request', 'error');
                 }
@@ -367,9 +483,21 @@ function initializePrayerForm() {
 function initializeContactForm() {
     const contactForm = document.getElementById('contactForm');
     if (contactForm) {
+        clearErrorOnEdit(contactForm);
         contactForm.addEventListener('submit', async function(e) {
             e.preventDefault();
-            
+
+            const validName = validateRequiredText('contactName', 'Name');
+            const validEmail = validateEmailField('contactEmail');
+            const validPhone = validateOptionalPhoneField('contactPhone');
+            const validSubject = validateRequiredSelect('contactSubject', 'subject');
+            const validMessage = validateRequiredText('contactMessage', 'Message', 10);
+            if (!validName || !validEmail || !validPhone || !validSubject || !validMessage) {
+                focusFirstInvalid(contactForm);
+                showNotification('Please fix the highlighted fields before sending.', 'error');
+                return;
+            }
+
             const formData = {
                 name: document.getElementById('contactName').value,
                 email: document.getElementById('contactEmail').value,
@@ -377,7 +505,7 @@ function initializeContactForm() {
                 subject: document.getElementById('contactSubject').value,
                 message: document.getElementById('contactMessage').value
             };
-            
+
             try {
                 const response = await fetch('/api/contact-form', {
                     method: 'POST',
@@ -387,14 +515,67 @@ function initializeContactForm() {
                     },
                     body: JSON.stringify(formData)
                 });
-                
+
                 const data = await response.json();
-                
+
                 if (response.ok) {
                     showNotification('Message sent successfully!', 'success');
                     contactForm.reset();
+                    clearFieldErrors(contactForm);
                 } else {
                     showNotification(data.message || 'Error sending message', 'error');
+                }
+            } catch (error) {
+                showNotification('Error: ' + error.message, 'error');
+            }
+        });
+    }
+}
+
+// Volunteer Form
+function initializeVolunteerForm() {
+    const volunteerForm = document.getElementById('volunteerForm');
+    if (volunteerForm) {
+        clearErrorOnEdit(volunteerForm);
+        volunteerForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const validName = validateRequiredText('volunteerName', 'Name');
+            const validEmail = validateEmailField('volunteerEmail');
+            const validPhone = validateOptionalPhoneField('volunteerPhone');
+            if (!validName || !validEmail || !validPhone) {
+                focusFirstInvalid(volunteerForm);
+                showNotification('Please fix the highlighted fields before sending.', 'error');
+                return;
+            }
+
+            const formData = {
+                full_name: document.getElementById('volunteerName').value,
+                email: document.getElementById('volunteerEmail').value,
+                phone: document.getElementById('volunteerPhone').value,
+                ministry: document.getElementById('volunteerMinistry').value,
+                availability_note: document.getElementById('volunteerAvailability').value,
+                message: document.getElementById('volunteerMessage').value
+            };
+
+            try {
+                const response = await fetch('/api/volunteer-form', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCsrfToken()
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showNotification(data.message || 'Thank you for volunteering!', 'success');
+                    volunteerForm.reset();
+                    clearFieldErrors(volunteerForm);
+                } else {
+                    showNotification(data.message || 'Error submitting volunteer form', 'error');
                 }
             } catch (error) {
                 showNotification('Error: ' + error.message, 'error');
@@ -468,8 +649,30 @@ function initializeGivingForm() {
         box.appendChild(div);
     }
 
+    // Use each field's own data-required-message instead of the browser's
+    // generic "fill out this field" text, and clear it again once the
+    // visitor fixes the field so later, valid input isn't still flagged.
+    form.querySelectorAll('[data-required-message]').forEach(field => {
+        field.addEventListener('invalid', function() {
+            if (this.validity.valueMissing || this.validity.typeMismatch) {
+                this.setCustomValidity(this.dataset.requiredMessage);
+            }
+        });
+        field.addEventListener('input', function() {
+            this.setCustomValidity('');
+        });
+        field.addEventListener('change', function() {
+            this.setCustomValidity('');
+        });
+    });
+
     form.addEventListener('submit', function(e) {
         e.preventDefault();
+
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
 
         if (!publicKey || typeof PaystackPop === 'undefined') {
             showGivingAlert('Online giving is temporarily unavailable. Please try again later.', 'danger');
@@ -534,6 +737,118 @@ function initializeGivingForm() {
     });
 }
 
+// ============ E-BOOK PURCHASES (paid reading-list downloads) ============
+// Same Paystack Inline JS + init/verify shape as initializeGivingForm
+// above, one purchase button per paid e-book card (public/_ebook_card.html).
+function initializeEbookPurchase() {
+    const buttons = document.querySelectorAll('.ebook-buy-btn');
+    if (!buttons.length) return;
+
+    const csrfToken = getCsrfToken();
+
+    function showEbookAlert(ebookId, message, type) {
+        const box = document.getElementById('ebookAlert-' + ebookId);
+        if (!box) return null;
+        box.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = `alert alert-${type} mt-2`;
+        div.setAttribute('role', 'alert');
+        div.textContent = message;
+        box.appendChild(div);
+        return div;
+    }
+
+    buttons.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const ebookId = this.dataset.ebookId;
+            const emailInput = document.querySelector(`[data-ebook-email="${ebookId}"]`);
+
+            if (emailInput && emailInput.classList.contains('d-none')) {
+                emailInput.classList.remove('d-none');
+                emailInput.focus();
+                return;
+            }
+
+            const email = emailInput ? emailInput.value.trim() : '';
+
+            if (emailInput && !email) {
+                showEbookAlert(ebookId, 'Enter your email first, so we can send your receipt and download link.', 'danger');
+                emailInput.focus();
+                return;
+            }
+
+            if (typeof PaystackPop === 'undefined') {
+                showEbookAlert(ebookId, 'Online payments are temporarily unavailable. Please try again later.', 'danger');
+                return;
+            }
+
+            const button = this;
+            button.disabled = true;
+
+            fetch(`/api/ebooks/${ebookId}/purchase/init`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                body: JSON.stringify({ email: email })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    button.disabled = false;
+                    if (!data.success) {
+                        showEbookAlert(ebookId, data.message || 'Something went wrong.', 'danger');
+                        return;
+                    }
+
+                    const handler = PaystackPop.setup({
+                        key: data.public_key,
+                        email: data.email,
+                        amount: Math.round(data.amount * 100),
+                        currency: 'GHS',
+                        ref: data.reference,
+                        callback: function(response) {
+                            showEbookAlert(ebookId, 'Confirming your payment…', 'info');
+                            fetch('/api/ebooks/purchase/verify', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                                body: JSON.stringify({ reference: response.reference })
+                            })
+                                .then(res => res.json())
+                                .then(result => {
+                                    if (result.success && result.download_url) {
+                                        const box = showEbookAlert(ebookId, '', 'success');
+                                        if (box) {
+                                            box.textContent = '';
+                                            box.append('Payment received! ');
+                                            const link = document.createElement('a');
+                                            link.href = result.download_url;
+                                            link.className = 'alert-link';
+                                            link.textContent = 'Download your e-book';
+                                            box.append(link);
+                                            box.append('.');
+                                        }
+                                        // Paid for — the email field and Buy button have
+                                        // nothing left to do.
+                                        if (emailInput) emailInput.remove();
+                                        button.remove();
+                                    } else {
+                                        showEbookAlert(ebookId, 'We could not verify your payment yet. Refresh this page in a minute, or contact the church office.', 'warning');
+                                    }
+                                })
+                                .catch(() => showEbookAlert(ebookId, 'We could not verify your payment yet. Refresh this page in a minute.', 'warning'));
+                        },
+                        onClose: function() {
+                            showEbookAlert(ebookId, 'Payment window closed.', 'info');
+                        }
+                    });
+                    handler.openIframe();
+                })
+                .catch(() => {
+                    button.disabled = false;
+                    showEbookAlert(ebookId, 'Something went wrong. Please try again.', 'danger');
+                });
+        });
+    });
+}
+
 // ============ CONTACT PAGE BUTTONS ============
 // (moved from an inline <script> in contact.html)
 function initializeContactPageButtons() {
@@ -542,6 +857,18 @@ function initializeContactPageButtons() {
         if (subject) subject.value = 'visit';
         document.getElementById('map-section')?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
     });
+
+    // Pre-select the Subject dropdown from ?subject=... (e.g. a "Contact
+    // this ministry" link, /contact?subject=youth-ministry). Only applied
+    // when that value is actually one of the rendered <option>s (fixed
+    // subjects or a published ministry's slug) — anything else is ignored.
+    const subjectSelect = document.getElementById('contactSubject');
+    if (subjectSelect) {
+        const requested = new URLSearchParams(window.location.search).get('subject');
+        if (requested && [...subjectSelect.options].some(o => o.value === requested)) {
+            subjectSelect.value = requested;
+        }
+    }
 
     // "Get directions" is a real link (href built server-side from Site
     // settings, target=_blank rel=noopener), so the click itself always opens
@@ -573,6 +900,22 @@ function initializeContactPageButtons() {
                 status.addEventListener?.('change', () => refresh(status));
             })
             .catch(() => { /* Permissions API unsupported: keep the plain link */ });
+    }
+}
+
+// ============ VOLUNTEER PAGE ============
+// Pre-select the ministry dropdown from ?ministry=... (e.g. a "Volunteer
+// in this ministry" link from a ministry's "know more" page,
+// /volunteer?ministry=youth-ministry). Same approach as
+// initializeContactPageButtons's ?subject=... pre-select, kept separate
+// since the two pages have different dropdowns/options.
+function initializeVolunteerPageButtons() {
+    const ministrySelect = document.getElementById('volunteerMinistry');
+    if (ministrySelect) {
+        const requested = new URLSearchParams(window.location.search).get('ministry');
+        if (requested && [...ministrySelect.options].some(o => o.value === requested)) {
+            ministrySelect.value = requested;
+        }
     }
 }
 
@@ -623,10 +966,13 @@ function initMediaFrames() {
 document.addEventListener('DOMContentLoaded', function() {
     initializePrayerForm();
     initializeContactForm();
+    initializeVolunteerForm();
     initializeNewsletterForm('newsletterForm', 'newsletterEmail');
     initializeNewsletterForm('footerNewsletterForm', 'footerNewsletterEmail');
     initializeGivingForm();
+    initializeEbookPurchase();
     initializeContactPageButtons();
+    initializeVolunteerPageButtons();
     initializeAvatarToggle();
     initializePageHelpers();
 });

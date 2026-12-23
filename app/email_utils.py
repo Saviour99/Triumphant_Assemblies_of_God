@@ -190,7 +190,7 @@ def render_transactional(subject, heading, paragraphs, cta_label='', cta_url='',
         lines += [f'{cta_label}: {cta_url}', '']
     if note:
         lines += [note, '']
-    lines += ['--', DEFAULT_FROM_NAME, 'Dansoman, Accra, Ghana']
+    lines += ['--', DEFAULT_FROM_NAME, 'GPFH+9MW, Gbebu Rd, Accra, Ghana']
     if base:
         lines.append(base)
     return html, '\n'.join(lines)

@@ -334,10 +334,18 @@ if ((donationChartEl || memberChartEl) && window.Chart) {
                 updateStat('total_newsletter_subscribers', data.total_newsletter_subscribers);
                 updateStat('total_devotions', data.total_devotions);
 
-                renderList(activityList, data.recent_activity, 'data-activity-id', knownActivityIds, 'No new members or messages yet.', item => {
+                renderList(activityList, data.recent_activity, 'data-activity-id', knownActivityIds, 'No recent activity yet.', item => {
                     const li = document.createElement('li');
                     const main = el('span', 'activity-main');
-                    const icon = el('i', `fa-solid ${item.type === 'registration' ? 'fa-user-plus' : 'fa-envelope'} activity-type-icon activity-type-icon-${item.type}`);
+                    const ACTIVITY_ICONS = {
+                        registration: 'fa-user-plus',
+                        message: 'fa-envelope',
+                        prayer: 'fa-hands-praying',
+                        volunteer: 'fa-hand-holding-heart',
+                        subscriber: 'fa-paper-plane',
+                        ebook_purchase: 'fa-book',
+                    };
+                    const icon = el('i', `fa-solid ${ACTIVITY_ICONS[item.type] || 'fa-bell'} activity-type-icon activity-type-icon-${item.type}`);
                     icon.setAttribute('aria-hidden', 'true');
                     main.append(icon, el('span', 'activity-main-text', item.type === 'registration' ? titleCase(item.title) : item.title));
                     li.append(main, el('span', 'activity-meta', item.detail));

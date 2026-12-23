@@ -17,6 +17,13 @@
     <meta name="twitter:description" content="{{ self.meta_description() }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32x32.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='img/favicon-16x16.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='site.webmanifest') }}">
+    <meta name="theme-color" content="#0D2B6B">
+
     {#- Interior pages set this to their banner photo (see public/_page_header.html). -#}
     {% if false %}{% block page_banner_image %}{% endblock %}{% endif %}
     <title>{% block title %}Triumphant Assemblies of God (TAG){% endblock %}</title>
@@ -196,7 +203,7 @@
                     <!-- Brand -->
                     <div class="footer-col footer-col-brand">
                         <a class="footer-brand" href="{{ url_for('main.index') }}" aria-label="Triumphant Assemblies of God, home">
-                            <span class="brand-icon"><img src="{{ url_for('static', filename='img/logo.jpg') }}" width="48" height="48" alt=""></span>
+                            <span class="brand-icon"><img class="brand-icon-shield" src="{{ url_for('static', filename='img/logo_ag.png') }}" width="48" height="48" alt=""></span>
                             <span class="brand-icon"><img src="{{ url_for('static', filename='img/logo3.jpg') }}" width="48" height="48" alt=""></span>
                             <span class="brand-text">
                                 <strong>Triumphant</strong>
@@ -289,7 +296,8 @@
     
     <!-- Custom JavaScript -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-    
+    <script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
+
     {% block extra_js %}{% endblock %}
 </body>
 </html>

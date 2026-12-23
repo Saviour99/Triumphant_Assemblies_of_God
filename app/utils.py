@@ -13,6 +13,73 @@ from email_validator import validate_email as _validate_email_lib, EmailNotValid
 # DNS timeout (15s by default) — too long to block a request worker on.
 _email_validator_module.DEFAULT_TIMEOUT = 3
 
+_TITLE_CASE_MINOR_WORDS = {
+    'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'if', 'in',
+    'nor', 'of', 'on', 'or', 'so', 'the', 'to', 'up', 'yet', 'with',
+}
+
+
+def smart_title_case(text):
+    """Normalize a sermon title typed in any mix of ALL CAPS / Title Case /
+    lowercase into one consistent style: every word capitalized except a
+    short list of minor connector words (unless it's the first or last
+    word). Genuinely mixed-case words like "McDonald" or "iPhone" are left
+    alone; fully-upper words like "FORCE" are brought down and
+    recapitalized, since those are almost always just caps-lock, not an
+    intentional acronym."""
+    if not text:
+        return text
+    words = text.split(' ')
+    result = []
+    force_next = True  # start of the title always forces a capital
+    for i, word in enumerate(words):
+        if not word:
+            result.append(word)
+            continue
+        has_internal_upper = any(c.isupper() for c in word[1:])
+        has_lower = any(c.islower() for c in word)
+        is_edge = force_next or i == len(words) - 1
+        # A colon (or dash used as a separator) ends a clause — the next
+        # word is capitalized even if it would otherwise be a minor word.
+        force_next = word.endswith(':') or word.endswith('-')
+        if has_internal_upper and has_lower and not word.isupper():
+            result.append(word)
+            continue
+        lowered = word.lower()
+        if not is_edge and lowered in _TITLE_CASE_MINOR_WORDS:
+            result.append(lowered)
+            continue
+        # Capitalize the first LETTER, not just the first character —
+        # leading punctuation (e.g. a stray "-" glued to the next word)
+        # must not swallow the capital that belongs on the word itself.
+        for j, ch in enumerate(word):
+            if ch.isalpha():
+                result.append(word[:j] + ch.upper() + word[j + 1:].lower())
+                break
+        else:
+            result.append(word)
+    return ' '.join(result)
+
+
+def smart_name_case(text):
+    """Capitalize each word of a person's name (first/middle/last, however
+    many), e.g. "john kwame mensah" -> "John Kwame Mensah". Hyphenated and
+    apostrophe'd names keep each segment capitalized too (e.g. "mary-anne"
+    -> "Mary-Anne", "o'brien" -> "O'Brien")."""
+    if not text:
+        return text
+
+    def cap_segment(seg):
+        return seg[:1].upper() + seg[1:].lower() if seg else seg
+
+    def cap_word(word):
+        return '-'.join(
+            "'".join(cap_segment(p) for p in part.split("'"))
+            for part in word.split('-')
+        )
+
+    return ' '.join(cap_word(w) if w else w for w in text.split(' '))
+
 from app import cache
 
 # An HTML tag, comment or doctype: '<' immediately followed by a letter,
@@ -24,6 +91,35 @@ HTML_TAG_PATTERN = re.compile(r'<!--.*?-->|</?[A-Za-z!?][^>]*>', re.S)
 CONTROL_CHARS_PATTERN = re.compile(r'[\x00-\x08\x0b-\x1f\x7f-\x9f]')
 
 YOUTUBE_HOSTS = {'youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'}
+FACEBOOK_HOSTS = {'facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'}
+
+
+def round_down_nearest(n, step):
+    """Round a non-negative count DOWN to the nearest multiple of `step`
+    (plain floor division), e.g. round_down_nearest(32, 10) -> 30,
+    round_down_nearest(9, 10) -> 0. Used for the homepage "Years of
+    service" stat (step=10)."""
+    if n <= 0 or step <= 0:
+        return 0
+    return (n // step) * step
+
+
+def round_member_stat(n):
+    """Homepage "Members" stat, rounded DOWN for display (owner's rule):
+    under 1000 rounds to the nearest 100; 1000 or more rounds to the
+    nearest 1000. E.g. 803 -> 800, 244 -> 200, 999 -> 900, 1000 -> 1000,
+    1999 -> 1000, 2000 -> 2000.
+
+    Below 100 the owner asked to just show the real figure as it stands
+    ("we've not gotten so many registrations, just display what you have")
+    rather than round a small real count down to a misleading "0"."""
+    if n <= 0:
+        return 0
+    if n < 100:
+        return n
+    if n < 1000:
+        return round_down_nearest(n, 100)
+    return round_down_nearest(n, 1000)
 
 # Reused across calls so repeated submissions for the same domain (e.g. many
 # @gmail.com signups) hit an in-memory DNS cache instead of a fresh lookup
@@ -104,6 +200,19 @@ def is_youtube_url(url):
     return parsed.scheme in ('http', 'https') and parsed.netloc.lower() in YOUTUBE_HOSTS
 
 
+def is_facebook_url(url):
+    """Only allow facebook.com/fb.watch URLs — this value gets embedded in
+    Facebook's keyless video-plugin iframe, so it must not accept arbitrary
+    URLs. Not full API validation, just a domain/pattern check."""
+    if not url:
+        return False
+    try:
+        parsed = urlparse(url.strip())
+    except ValueError:
+        return False
+    return parsed.scheme in ('http', 'https') and parsed.netloc.lower() in FACEBOOK_HOSTS
+
+
 # Known file signatures ("magic bytes") for the audio formats this project
 # accepts. Extension/MIME-type checks alone can be spoofed by renaming an
 # arbitrary file — this verifies the actual file content.
@@ -175,13 +284,31 @@ def is_valid_pdf_file(file_storage):
 
 
 @cache.memoize(timeout=300)
-def get_ebooks_by_category(category):
-    """Cached e-book reading-list query for the public /blog/worship and
-    /blog/leadership pages. Only the DB fetch is cached (not the rendered
-    page), so the live per-request CSRF token in the page is never stale.
-    Invalidated from app/admin.py's ebook add/edit/delete routes."""
-    from app.models import Ebook
-    return Ebook.query.filter_by(category=category).order_by(Ebook.title.asc()).all()
+def get_ebooks_by_category(category_slug):
+    """Cached e-book reading-list query for the public /blog/worship,
+    /blog/leadership and /blog/ebooks/<slug> pages. `category_slug` is an
+    EbookCategory.slug ('worship', 'leadership', 'books', or any
+    admin-added category) — joined via Ebook.category_id, which replaced
+    the old flat Ebook.category string column (kept, unused, per
+    CLAUDE.md's no-DROP rule). Only the DB fetch is cached (not the
+    rendered page), so the live per-request CSRF token in the page is
+    never stale. Invalidated from app/admin.py's ebook add/edit/delete
+    routes and app/admin_ebook_categories.py.
+
+    joinedload(category_ref) matters here: the cached return value is the
+    actual Ebook ORM objects (Flask-Caching keeps the Python objects
+    across requests), and the DB session they came from is torn down at
+    the end of every request. Without eager loading, a later request's
+    template touching e.category_ref would try to lazy-load it on a
+    detached instance and raise DetachedInstanceError — joinedload bakes
+    the category into the same query so it's already populated before
+    the object is cached."""
+    from sqlalchemy.orm import joinedload
+    from app.models import Ebook, EbookCategory
+    return (Ebook.query.join(EbookCategory, Ebook.category_id == EbookCategory.id)
+            .options(joinedload(Ebook.category_ref))
+            .filter(EbookCategory.slug == category_slug)
+            .order_by(Ebook.title.asc()).all())
 
 
 def is_valid_photo_file(file_storage):

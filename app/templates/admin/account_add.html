@@ -17,8 +17,8 @@
         </div>
         <div>
             <div class="form-grid-2">
-                {{ field(form.username, autocomplete="off") }}
-                {{ field(form.email, autocomplete="off") }}
+                {{ field(form.username, autocomplete="off", placeholder="e.g. Ama Mensah") }}
+                {{ field(form.email, autocomplete="off", placeholder="you@example.com") }}
             </div>
             {{ field(form.role, cls='form-select', id='roleField', help='Admin: only the sections ticked below. Pastor: every section, but not account management. Developer: everything, including accounts.') }}
             <div class="form-check mt-3">

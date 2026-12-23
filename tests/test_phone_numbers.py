@@ -86,19 +86,42 @@ def test_contact_js_payload_includes_phone():
     ('+233 (50) 111-6130', '+233501116130'),
     ('00233501116130', '+233501116130'),
     ('+44 20 7946 0958', '+442079460958'),
-    ('ext 12', 'ext 12'),                       # unparseable: kept as typed
-    ('call me on 0501116130 please, after 6pm', 'call me on 050111613'),  # capped at 20
     ('', None),
 ])
 def test_contact_api_saves_phone(app, typed, stored):
     r = app.test_client().post('/api/contact-form', json={
         'name': 'Yaw', 'email': 'yaw@example.com', 'phone': typed,
-        'subject': 'general', 'message': 'Hello',
+        'subject': 'general', 'message': 'Hello, this is my message.',
     })
     assert r.status_code == 201
     m = ContactMessage.query.filter_by(name='Yaw').one()
     assert m.phone == stored
     assert m.phone is None or len(m.phone) <= 20
+
+
+@pytest.mark.parametrize('typed', [
+    'ext 12',
+    'call me on 0501116130 please, after 6pm',
+    'not a phone number at all',
+])
+def test_contact_api_rejects_unparseable_phone(app, typed):
+    """A phone that doesn't normalize (app.site_settings.normalize_phone)
+    is rejected with a 400, not silently saved as garbage text — same
+    standard as phone_number_validator used by admin-side phone fields."""
+    r = app.test_client().post('/api/contact-form', json={
+        'name': 'Yaw', 'email': 'yaw@example.com', 'phone': typed,
+        'subject': 'general', 'message': 'Hello, this is my message.',
+    })
+    assert r.status_code == 400
+    assert ContactMessage.query.filter_by(name='Yaw').first() is None
+
+
+def test_contact_api_rejects_short_message(app):
+    r = app.test_client().post('/api/contact-form', json={
+        'name': 'Yaw', 'email': 'yaw@example.com', 'subject': 'general', 'message': 'too short',
+    })
+    assert r.status_code == 400
+    assert ContactMessage.query.filter_by(name='Yaw').first() is None
 
 
 def test_static_urls_are_cache_busted(app):

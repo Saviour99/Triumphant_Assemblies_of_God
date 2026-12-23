@@ -1,4 +1,4 @@
-{% macro ebook_card(e) %}
+{% macro ebook_card(e, purchased_ids=[]) %}
 <div class="ebook-card mb-4">
     {#- 2:3 cover frame; covers are contained (never cropped) so their
         title text stays readable. The placeholder doubles as the fallback
@@ -13,16 +13,35 @@
         </div>
     </div>
     <div class="ebook-details">
-        <span class="badge bg-gold mb-2">{{ e.category|title }}</span>
+        <span class="badge bg-gold mb-2">{{ e.category_ref.name if e.category_ref else (e.category|title if e.category else 'Uncategorized') }}</span>
+        {% if e.is_free %}
+            <span class="badge bg-success mb-2">Free</span>
+        {% else %}
+            <span class="badge bg-secondary mb-2">GH&#8373;{{ '%.2f'|format(e.price_ghs or 0) }}</span>
+        {% endif %}
         <h4>{{ e.title }}</h4>
         <p class="post-meta mb-2"><span class="author"><i class="fas fa-user-pen" aria-hidden="true"></i> {{ e.author }}</span></p>
         {% if e.summary %}<p>{{ e.summary }}</p>{% endif %}
-        {% if e.file_path %}
+        {% if not e.file_path %}
+            <span class="text-muted small"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Download coming soon</span>
+        {% elif e.is_free %}
             <a href="{{ url_for('static', filename=e.file_path) }}" class="btn btn-primary btn-sm" download>
                 <i class="fa-solid fa-download" aria-hidden="true"></i> Download
             </a>
+        {% elif e.id in purchased_ids %}
+            <a href="{{ url_for('main.ebook_download', ebook_id=e.id) }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-download" aria-hidden="true"></i> Download
+            </a>
         {% else %}
-            <span class="text-muted small"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Download coming soon</span>
+            <div class="ebook-buy-wrap">
+                {% if not (current_user.is_authenticated and current_user.__class__.__name__ == 'Member') %}
+                <input type="email" class="form-control form-control-sm mb-2 ebook-buy-email d-none" placeholder="Your email, for the receipt" data-ebook-email="{{ e.id }}" autocomplete="email">
+                {% endif %}
+                <button type="button" class="btn btn-gold btn-sm ebook-buy-btn" data-ebook-id="{{ e.id }}">
+                    <i class="fa-solid fa-lock" aria-hidden="true"></i> Buy for GH&#8373;{{ '%.2f'|format(e.price_ghs or 0) }}
+                </button>
+                <div class="ebook-purchase-alert" id="ebookAlert-{{ e.id }}" aria-live="polite"></div>
+            </div>
         {% endif %}
     </div>
 </div>

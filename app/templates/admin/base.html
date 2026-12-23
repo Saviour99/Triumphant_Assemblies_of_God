@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <title>{% block title %}Admin - Triumphant Assemblies of God{% endblock %}</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32x32.png') }}">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,7 +47,7 @@
                 </ul>
             </div>
 
-            {% if perms | select('in', ['members', 'prayer_requests', 'messages', 'newsletter']) | list %}
+            {% if perms | select('in', ['members', 'prayer_requests', 'messages', 'newsletter', 'sms_broadcast', 'married_couples', 'volunteer_applications']) | list %}
             <div class="nav-group">
                 <p class="nav-group-label">People</p>
                 <ul>
@@ -53,13 +55,16 @@
                     {% if 'prayer_requests' in perms %}<li><a class="nav-link {% if ep == 'admin.prayer_requests_list' %}active{% endif %}" href="{{ url_for('admin.prayer_requests_list') }}" {% if ep == 'admin.prayer_requests_list' %}aria-current="page"{% endif %}><i class="fa-solid fa-hands-praying" aria-hidden="true"></i> Prayer requests</a></li>{% endif %}
                     {% if 'messages' in perms %}<li><a class="nav-link {% if ep in ('admin.messages_list', 'admin.phone_numbers_list') %}active{% endif %}" href="{{ url_for('admin.messages_list') }}" {% if ep in ('admin.messages_list', 'admin.phone_numbers_list') %}aria-current="page"{% endif %}><i class="fa-solid fa-envelope" aria-hidden="true"></i> Messages</a></li>{% endif %}
                     {% if 'newsletter' in perms %}<li><a class="nav-link {% if ep.startswith('admin.newsletter') %}active{% endif %}" href="{{ url_for('admin.newsletter_subscribers_list') }}" {% if ep.startswith('admin.newsletter') %}aria-current="page"{% endif %}><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Newsletter</a></li>{% endif %}
+                    {% if 'sms_broadcast' in perms %}<li><a class="nav-link {% if ep.startswith('admin.sms') %}active{% endif %}" href="{{ url_for('admin.sms_compose') }}" {% if ep.startswith('admin.sms') %}aria-current="page"{% endif %}><i class="fa-solid fa-comment-sms" aria-hidden="true"></i> Bulk SMS</a></li>{% endif %}
+                    {% if 'married_couples' in perms %}<li><a class="nav-link {% if ep.startswith('admin.married_couple') %}active{% endif %}" href="{{ url_for('admin.married_couples_list') }}" {% if ep.startswith('admin.married_couple') %}aria-current="page"{% endif %}><i class="fa-solid fa-heart" aria-hidden="true"></i> Married couples</a></li>{% endif %}
+                    {% if 'volunteer_applications' in perms %}<li><a class="nav-link {% if ep.startswith('admin.volunteer_application') %}active{% endif %}" href="{{ url_for('admin.volunteer_applications_list') }}" {% if ep.startswith('admin.volunteer_application') %}aria-current="page"{% endif %}><i class="fa-solid fa-hands-holding-child" aria-hidden="true"></i> Volunteer applications</a></li>{% endif %}
                 </ul>
             </div>
             {% endif %}
 
             {# Each link only shows if the account has that section (see Admin.can);
                the routes enforce the same rule server-side. #}
-            {% if perms | select('in', ['video_sermons', 'audio_sermons', 'devotions', 'ebooks', 'testimonies', 'events', 'executives', 'gallery']) | list %}
+            {% if perms | select('in', ['video_sermons', 'audio_sermons', 'devotions', 'ebooks', 'testimonies', 'events', 'executives', 'ministries', 'gallery']) | list %}
             <div class="nav-group">
                 <p class="nav-group-label">Content</p>
                 <ul>
@@ -70,6 +75,7 @@
                     {% if 'testimonies' in perms %}<li><a class="nav-link {% if 'testimon' in ep %}active{% endif %}" href="{{ url_for('admin.testimonies_list') }}" {% if 'testimon' in ep %}aria-current="page"{% endif %}><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> Testimonies{% set _tp = pending_testimony_count() %}{% if _tp %} <span class="badge rounded-pill text-bg-warning ms-auto" title="{{ _tp }} waiting for review"><span class="visually-hidden">, </span>{{ _tp }}<span class="visually-hidden"> waiting for review</span></span>{% endif %}</a></li>{% endif %}
                     {% if 'events' in perms %}<li><a class="nav-link {% if ep.startswith('admin.event') %}active{% endif %}" href="{{ url_for('admin.events_list') }}" {% if ep.startswith('admin.event') %}aria-current="page"{% endif %}><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Events</a></li>{% endif %}
                     {% if 'executives' in perms %}<li><a class="nav-link {% if ep.startswith('admin.executive') %}active{% endif %}" href="{{ url_for('admin.executives_list') }}" {% if ep.startswith('admin.executive') %}aria-current="page"{% endif %}><i class="fa-solid fa-user-tie" aria-hidden="true"></i> Executives</a></li>{% endif %}
+                    {% if 'ministries' in perms %}<li><a class="nav-link {% if ep.startswith('admin.ministr') %}active{% endif %}" href="{{ url_for('admin.ministries_list') }}" {% if ep.startswith('admin.ministr') %}aria-current="page"{% endif %}><i class="fa-solid fa-hands-holding-child" aria-hidden="true"></i> Ministries</a></li>{% endif %}
                     {# 'gallery' is always granted to every admin account (ALWAYS_GRANTED_SECTIONS). #}
                     {% if 'gallery' in perms %}<li><a class="nav-link {% if ep.startswith('admin.gallery') %}active{% endif %}" href="{{ url_for('admin.gallery_photos') }}" {% if ep.startswith('admin.gallery') %}aria-current="page"{% endif %}><i class="fa-solid fa-images" aria-hidden="true"></i> Gallery</a></li>{% endif %}
                 </ul>
@@ -84,6 +90,7 @@
                     <li><a class="nav-link {% if 'account' in ep %}active{% endif %}" href="{{ url_for('admin.accounts_list') }}" {% if 'account' in ep %}aria-current="page"{% endif %}><i class="fa-solid fa-user-gear" aria-hidden="true"></i> Admin accounts</a></li>
                     <li><a class="nav-link {% if ep == 'admin.login_history' %}active{% endif %}" href="{{ url_for('admin.login_history') }}" {% if ep == 'admin.login_history' %}aria-current="page"{% endif %}><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Login history</a></li>
                     <li><a class="nav-link {% if ep and ep.startswith('admin.integration') %}active{% endif %}" href="{{ url_for('admin.integrations') }}" {% if ep and ep.startswith('admin.integration') %}aria-current="page"{% endif %}><i class="fa-solid fa-plug" aria-hidden="true"></i> Integrations</a></li>
+                    <li><a class="nav-link {% if ep == 'admin.hero_images' %}active{% endif %}" href="{{ url_for('admin.hero_images') }}" {% if ep == 'admin.hero_images' %}aria-current="page"{% endif %}><i class="fa-solid fa-panorama" aria-hidden="true"></i> Hero images</a></li>
                 </ul>
             </div>
             {% endif %}
@@ -158,6 +165,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
 {% block extra_js %}{% endblock %}
 <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
 </body>

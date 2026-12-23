@@ -12,7 +12,7 @@
 {% if not nl_configured %}{% include "admin/_newsletter_connect_notice.html" %}{% endif %}
 
 <div class="nl-split">
-    <form method="POST" novalidate class="panel nl-form" id="newsletterForm"
+    <form method="POST" novalidate enctype="multipart/form-data" class="panel nl-form" id="newsletterForm"
           data-preview-url="{{ url_for('admin.newsletter_preview') }}">
         {{ form.hidden_tag() }}
 
@@ -33,6 +33,25 @@
                 {{ field(form.cta_label, label="Button label", maxlength=40, autocomplete="off", placeholder="Watch the sermon") }}
                 {{ field(form.cta_url, label="Button link", maxlength=500, autocomplete="off", placeholder="https://", type="url") }}
             </div>
+        </div>
+
+        <div class="panel-head nl-subhead">
+            <h2 class="panel-title">Attachment <span class="field-optional">optional</span><span class="panel-sub">A PDF subscribers can download. Resend can't send bulk mail with a real attachment, so the email links to it instead.</span></h2>
+        </div>
+        <div class="panel-body">
+            {% if pdf_attachment %}
+            <div class="file-current">
+                <i class="fa-regular fa-file-pdf" aria-hidden="true"></i>
+                <a href="{{ pdf_attachment.url }}" target="_blank" rel="noopener">{{ pdf_attachment.filename }}</a>
+                <span class="cell-muted">({{ pdf_attachment.size|filesizeformat }})</span>
+            </div>
+            <form method="POST" action="{{ url_for('admin.newsletter_remove_pdf', campaign_id=campaign.id) }}" class="m-0 mb-2 confirm-delete" data-confirm-message="Remove this attachment? It will no longer be linked from the email.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ url_for('admin.newsletter_edit', campaign_id=campaign.id) }}">
+                <button type="submit" class="btn btn-admin-quiet btn-sm"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove attachment</button>
+            </form>
+            {% endif %}
+            {{ field(form.pdf, label='Replace PDF' if pdf_attachment else 'PDF file', optional=True, help=form.pdf.description, accept="application/pdf") }}
         </div>
 
         <div class="form-actions">

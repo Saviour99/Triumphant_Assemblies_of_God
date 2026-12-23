@@ -1,0 +1,39 @@
+{% extends "admin/base.html" %}
+{% block title %}Send bulk SMS - Admin{% endblock %}
+{% block page_title %}Send bulk SMS{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.sms_compose') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to edit</a>{% endblock %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('admin.sms_send') }}" class="panel panel-narrow" id="smsSendForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="nl-confirm-head">
+        <span class="nl-confirm-icon" aria-hidden="true"><i class="fa-solid fa-comment-sms"></i></span>
+        <div>
+            <h2 class="nl-confirm-title">Ready to send?</h2>
+            <p class="nl-confirm-lede">Once it's sent, it can't be called back.</p>
+        </div>
+    </div>
+
+    <dl class="detail-list nl-confirm-list">
+        <div><dt>Message</dt><dd style="white-space:pre-wrap;">{{ message }}</dd></div>
+        <div><dt>Recipients</dt><dd class="tabular">{{ recipient_count }} member{{ 's' if recipient_count != 1 }} with a usable phone number</dd></div>
+    </dl>
+    <p class="panel-note nl-note-flat">Members with no phone number, or one that doesn't look valid, are skipped automatically.</p>
+
+    <div class="panel-body">
+        <div class="form-check nl-confirm-check">
+            <input class="form-check-input" type="checkbox" name="confirm" value="yes" id="confirmSend" required>
+            <label class="form-check-label" for="confirmSend">Yes, send this message to all {{ recipient_count }} member{{ 's' if recipient_count != 1 }} now.</label>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold" id="sendBtn" data-once {% if not vynfy_enabled %}disabled{% endif %}>
+            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send SMS
+        </button>
+        <a href="{{ url_for('admin.sms_compose') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

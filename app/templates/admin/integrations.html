@@ -3,7 +3,7 @@
 {% block title %}Integrations - Admin{% endblock %}
 {% block page_title %}Integrations{% endblock %}
 
-{% block page_intro %}API keys for payments (Paystack), email (Resend) and registration (Vynfy). Values saved here override <code>.env</code> and take effect immediately; clear a field (or remove a saved secret) to fall back to <code>.env</code>. Everything is stored encrypted.{% endblock %}
+{% block page_intro %}API keys for payments (Paystack), email (Resend), registration (Vynfy) and security (reCAPTCHA). Values saved here override <code>.env</code> and take effect immediately; clear a field (or remove a saved secret) to fall back to <code>.env</code>. Everything is stored encrypted.{% endblock %}
 
 {%- macro source_badge(st) -%}
     {%- if st.needs_reentry -%}{{ status_pill('failed', 'Needs re-entering') }}
@@ -30,8 +30,10 @@
                 {% elif paystack.mode == 'test' %}<span class="integ-mode integ-mode-test">Test mode</span>{% endif %}
             {% elif gid == 'email' %}
                 {% if resend_ready %}{{ status_pill('completed', 'Configured') }}{% else %}{{ status_pill('inactive', 'Not set up') }}{% endif %}
-            {% else %}
+            {% elif gid == 'registration' %}
                 {% if vynfy_enabled %}{{ status_pill('completed', 'Configured') }}{% else %}{{ status_pill('inactive', 'Off (not configured)') }}{% endif %}
+            {% elif gid == 'security' %}
+                {% if recaptcha_configured %}{{ status_pill('completed', 'Configured') }}{% else %}{{ status_pill('inactive', 'Not set up') }}{% endif %}
             {% endif %}
         </div>
         <p class="panel-note">{{ gintro }}</p>

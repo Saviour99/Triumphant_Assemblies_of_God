@@ -40,6 +40,7 @@ SECRET_FIELDS = {
     'api_key': 'RESEND_API_KEY',
     'paystack_secret_key': 'PAYSTACK_SECRET_KEY',
     'vynfy_api_key': 'VYNFY_API_KEY',
+    'recaptcha_secret_key': 'RECAPTCHA_SECRET_KEY',
 }
 
 # Non-secret form fields -> integration key. Prefilled from the saved value;
@@ -51,6 +52,7 @@ TEXT_FIELDS = {
     'mail_notify_to': 'MAIL_NOTIFY_TO',
     'paystack_public_key': 'PAYSTACK_PUBLIC_KEY',
     'vynfy_base_url': 'VYNFY_BASE_URL',
+    'recaptcha_site_key': 'RECAPTCHA_SITE_KEY',
 }
 
 # Page sections, in display order: (id, title, intro, [form field names]).
@@ -64,6 +66,10 @@ GROUPS = [
     ('registration', 'Registration: Vynfy',
      'Phone (OTP) verification for member registration. Off until an API key is saved; not yet used by the registration form.',
      ['vynfy_api_key', 'vynfy_base_url']),
+    ('security', 'Security: reCAPTCHA',
+     'Google reCAPTCHA keys, held ready for whenever a form (e.g. contact or '
+     'registration) is wired up to verify it. Not used anywhere on the site yet.',
+     ['recaptcha_site_key', 'recaptcha_secret_key']),
 ]
 FIELD_KEYS = {**SECRET_FIELDS, **TEXT_FIELDS}
 
@@ -86,6 +92,8 @@ class IntegrationsForm(FlaskForm):
     paystack_public_key = StringField('Paystack public key', validators=[Optional(), Length(max=200)])
     vynfy_api_key = PasswordField('Vynfy API key', validators=[Optional(), Length(max=500)])
     vynfy_base_url = StringField('Vynfy API base URL', validators=[Optional(), Length(max=255)])
+    recaptcha_site_key = StringField('reCAPTCHA site key', validators=[Optional(), Length(max=200)])
+    recaptcha_secret_key = PasswordField('reCAPTCHA secret key', validators=[Optional(), Length(max=200)])
 
     def validate_api_key(self, field):
         val = (field.data or '').strip()
@@ -114,6 +122,16 @@ class IntegrationsForm(FlaskForm):
             if parsed.scheme != 'https' or not parsed.netloc or parsed.query or parsed.fragment \
                     or parsed.username or parsed.password:
                 raise ValidationError('Enter the https:// API base URL (no query string or credentials).')
+
+    def validate_recaptcha_site_key(self, field):
+        val = (field.data or '').strip()
+        if val and any(c.isspace() for c in val):
+            raise ValidationError('That doesn\'t look like a reCAPTCHA site key (no spaces).')
+
+    def validate_recaptcha_secret_key(self, field):
+        val = (field.data or '').strip()
+        if val and (len(val) < 8 or any(c.isspace() for c in val)):
+            raise ValidationError('That doesn\'t look like a reCAPTCHA secret key (no spaces, at least 8 characters).')
 
 
 class RemoveForm(FlaskForm):
@@ -154,12 +172,14 @@ def _render(form):
     rc = _resend_client()
     from app import paystack_client, vynfy_client
     resend_ready = bool(integ.get_integration('RESEND_API_KEY') and integ.get_integration('MAIL_FROM'))
+    recaptcha_configured = bool(integ.get_integration('RECAPTCHA_SITE_KEY')
+                                 and integ.get_integration('RECAPTCHA_SECRET_KEY'))
     return _no_store(render_template(
         'admin/integrations.html', form=form, statuses=statuses,
         meta=integ.INTEGRATION_KEYS, text_fields=TEXT_FIELDS,
         secret_fields=SECRET_FIELDS, groups=GROUPS, field_keys=FIELD_KEYS,
         paystack=paystack_client.status(), vynfy_enabled=vynfy_client.is_enabled(),
-        resend_ready=resend_ready,
+        resend_ready=resend_ready, recaptcha_configured=recaptcha_configured,
         remove_form=RemoveForm(), test_form=TestEmailForm(),
         test_available=rc is not None and hasattr(rc, 'send_email'),
         recent=recent,

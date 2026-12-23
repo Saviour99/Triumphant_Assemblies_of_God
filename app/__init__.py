@@ -131,7 +131,9 @@ def create_app(config_name='development'):
             'img-src': ["'self'", "data:", "https:", "source.unsplash.com"],
             # www.google.com = the keyless Maps embed (site_settings.maps_embed_url;
             # /maps?...&output=embed redirects within www.google.com/maps/embed).
-            'frame-src': ["'self'", "www.youtube.com", "www.google.com", "checkout.paystack.com"],
+            # www.facebook.com = the keyless Facebook Live video-plugin embed
+            # (facebook_embed_url), same pattern as the Maps embed.
+            'frame-src': ["'self'", "www.youtube.com", "www.google.com", "www.facebook.com", "checkout.paystack.com"],
             'connect-src': ["'self'", "api.paystack.co", "checkout.paystack.com"],
         }
     )
@@ -148,6 +150,12 @@ def create_app(config_name='development'):
     # `flask media compress [--dry-run] ...` — see app/media.py
     from app.media import media_cli
     app.cli.add_command(media_cli)
+
+    # `flask sms send-birthdays` — see app/sms_notifications.py (meant to
+    # be invoked once a day by an external cron job; nothing in the app
+    # process itself triggers it).
+    from app.sms_notifications import sms_cli
+    app.cli.add_command(sms_cli)
 
     # Uploaded audio lives under this folder; created idempotently (never
     # removed/recreated destructively) since it isn't checked into git.
@@ -187,23 +195,60 @@ def create_app(config_name='development'):
             if not is_background_poll or last_seen is None:
                 session['admin_last_seen'] = now
 
+    # Strip/replace headers that fingerprint the stack (framework, language,
+    # WSGI server version) for anyone inspecting Network > Response Headers.
+    # Werkzeug's dev server and gunicorn both default to a revealing
+    # "Server: Werkzeug/x.x Python/3.x" / "Server: gunicorn/x.x" value;
+    # overriding it here replaces whatever the WSGI layer would otherwise
+    # send (it only injects its own Server header when the app hasn't
+    # already set one).
+    @app.after_request
+    def _hide_stack_fingerprint(response):
+        response.headers['Server'] = 'TAG-Web'
+        response.headers.pop('X-Powered-By', None)
+        return response
+
     # Error handlers
+    def _wants_json():
+        """True for /api/ callers and for anything under /admin/ (JSON
+        fetch() endpoints, and internal admin-only edge cases like a
+        Member account hitting an admin route — never worth a branded
+        public page, and admin/base.html's sidebar assumes an Admin
+        current_user it may not have at this point). Keeps the exact
+        pre-existing behaviour there. Everything else is a public-site or
+        member-facing browser hit, which gets the branded HTML page below
+        instead of a raw JSON body."""
+        return _request.path.startswith('/api/') or _request.path.startswith('/admin/')
+
+    def _error_page(code, heading, message):
+        from flask import render_template
+        return render_template('public/error.html', code=code, heading=heading, message=message), code
+
     @app.errorhandler(404)
     def not_found_error(error):
         """Handle 404 errors"""
-        return {'error': 'Page not found'}, 404
+        if _wants_json():
+            return {'error': 'Page not found'}, 404
+        return _error_page(404, 'Page not found',
+                            "The page you're looking for doesn't exist or may have moved.")
 
     @app.errorhandler(500)
     def internal_error(error):
         """Handle 500 errors"""
         db.session.rollback()
         app.logger.error(f'Server Error: {error}')
-        return {'error': 'Internal server error'}, 500
+        if _wants_json():
+            return {'error': 'Internal server error'}, 500
+        return _error_page(500, 'Something went wrong',
+                            "We've hit an unexpected error. Please try again in a moment.")
 
     @app.errorhandler(403)
     def forbidden_error(error):
         """Handle 403 errors"""
-        return {'error': 'Access forbidden'}, 403
+        if _wants_json():
+            return {'error': 'Access forbidden'}, 403
+        return _error_page(403, 'Access forbidden',
+                            "You don't have permission to view this page.")
 
     @app.errorhandler(413)
     def file_too_large_error(error):
@@ -217,18 +262,24 @@ def create_app(config_name='development'):
                   'Upload fewer photos at a time, or use a YouTube link for long videos.', 'danger')
             target = '/admin/gallery/videos' if '/videos' in request.path else '/admin/gallery/photos'
             return redirect(target)
-        return {'error': 'File is too large'}, 413
+        if _wants_json():
+            return {'error': 'File is too large'}, 413
+        limit_mb = (app.config.get('MAX_CONTENT_LENGTH') or 0) // (1024 * 1024)
+        return _error_page(413, 'File too large',
+                            f'That upload was too large (limit: about {limit_mb} MB). Please try a smaller file.')
 
     @app.errorhandler(429)
     def rate_limit_error(error):
         """Handle requests exceeding a Flask-Limiter rate limit"""
-        return {'error': 'Too many requests. Please try again later.'}, 429
+        if _wants_json():
+            return {'error': 'Too many requests. Please try again later.'}, 429
+        return _error_page(429, 'Too many requests', 'Please slow down and try again in a minute.')
 
     # Context processors
     @app.context_processor
     def inject_church_info():
         """Inject church information into all templates"""
-        from app.models import LiveStreamSetting, Devotion, Ebook, Testimony
+        from app.models import LiveStreamSetting, Devotion, Ebook, EbookCategory, Testimony
         try:
             live_stream = db.session.get(LiveStreamSetting, 1)
         except Exception:
@@ -243,8 +294,10 @@ def create_app(config_name='development'):
             try:
                 blog_category_counts = {
                     'devotional': Devotion.query.count(),
-                    'worship': Ebook.query.filter_by(category='worship').count(),
-                    'leadership': Ebook.query.filter_by(category='leadership').count(),
+                    'worship': Ebook.query.join(EbookCategory)
+                                          .filter(EbookCategory.slug == 'worship').count(),
+                    'leadership': Ebook.query.join(EbookCategory)
+                                             .filter(EbookCategory.slug == 'leadership').count(),
                     'testimonies': Testimony.query.filter_by(status='approved').count(),
                 }
                 cache.set('blog_category_counts', blog_category_counts, timeout=60)
@@ -279,6 +332,12 @@ def create_app(config_name='development'):
     app.add_template_global(maps_directions_url)
     app.add_template_global(maps_search_url)
 
+    # Ministry "know more" page: renders detail_content with the same
+    # lightweight writing convention as the newsletter composer (blank
+    # line = paragraph, "- " = bullet, **bold**) -- see app/ministries.py.
+    from app.ministries import render_detail_content
+    app.add_template_global(render_detail_content)
+
     @app.template_global()
     def youtube_embed_url(url):
         """Turn a youtube.com/watch?v=... or youtu.be/... URL into an embeddable one."""
@@ -307,6 +366,26 @@ def create_app(config_name='development'):
         if not re.fullmatch(r'[A-Za-z0-9_-]{11}', video_id or ''):
             return ''
         return f'https://www.youtube.com/embed/{video_id}'
+
+    @app.template_global()
+    def facebook_embed_url(url):
+        """Turn a facebook.com URL into Facebook's keyless video-plugin embed
+        URL (https://www.facebook.com/plugins/video.php?href=...). No app
+        ID, SDK script or API key needed — this is Facebook's public embed
+        endpoint. Anything that isn't a facebook.com/fb.watch URL renders
+        nothing."""
+        from urllib.parse import urlparse, quote
+        from app.utils import is_facebook_url
+        if not url or not is_facebook_url(url):
+            return ''
+        parsed = urlparse(url.strip())
+        # Re-serialize from the parsed, already-validated URL rather than
+        # the raw input, so only a well-formed https://facebook.com/... URL
+        # is ever embedded.
+        safe_url = f'https://{parsed.netloc}{parsed.path}'
+        if parsed.query:
+            safe_url += f'?{parsed.query}'
+        return f'https://www.facebook.com/plugins/video.php?href={quote(safe_url, safe="")}&show_text=false&autoplay=false'
 
     @app.url_defaults
     def _static_cache_bust(endpoint, values):

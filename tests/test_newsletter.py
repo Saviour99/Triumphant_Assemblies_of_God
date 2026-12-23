@@ -4,6 +4,7 @@ throwaway SQLite file in pytest's tmp_path, and every HTTP call to Resend
 is mocked at app.resend_client.requests.request — nothing touches the
 network.
 """
+import io
 import json as _json
 import re
 from datetime import timedelta
@@ -252,7 +253,7 @@ def test_email_template_modes_and_absolute_logo(nl_app):
     assert 'src="https://church.example.org/static/img/logo2.png"' in html
     assert 'Sub &lt;b&gt;' in html and 'Sub <b>' not in html
     assert 'Pre &lt;i&gt;' in html
-    assert 'Dansoman, between Atomic and Glefe, Accra, Ghana' in html
+    assert 'GPFH+9MW, Gbebu Rd, Accra, Ghana' in html
     assert 'v:roundrect' in html and 'href="https://x.org"' in html
     assert 'RESEND_UNSUBSCRIBE_URL' not in test and 'href="https://church.example.org"' in test
     assert 'RESEND_UNSUBSCRIBE_URL' not in prev
@@ -425,6 +426,93 @@ def test_unstick_only_after_15_minutes_and_checks_resend(admin_client, nl_app):
     assert _reload(old_unsent).status == 'failed'
     assert _reload(old_sent).status == 'sent'
     assert not fake.sends()
+
+
+# ============ PDF attachment ============
+
+VALID_PDF = b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n' + b'0' * 200 + b'\n%%EOF'
+
+
+def test_pdf_attachment_rejects_fake_and_accepts_real(admin_client, nl_app):
+    # A non-PDF renamed to .pdf passes WTForms' extension check but must
+    # still be rejected by the magic-byte check (app/utils.py::is_valid_pdf_file),
+    # same as the e-book PDF upload.
+    r = admin_client.post('/admin/newsletter/compose', data={
+        'action': 'save', 'subject': 'Hi', 'body_text': 'Body',
+        'pdf': (io.BytesIO(b'not a real pdf, just text'), 'fake.pdf')},
+        content_type='multipart/form-data')
+    assert r.status_code == 200
+    assert 'does not look like a valid PDF' in r.get_data(as_text=True)
+    assert NewsletterCampaign.query.count() == 0
+
+    # A real PDF is accepted, stored, and shown with its filename + size.
+    r = admin_client.post('/admin/newsletter/compose', data={
+        'action': 'save', 'subject': 'Hi', 'body_text': 'Body',
+        'pdf': (io.BytesIO(VALID_PDF), 'bulletin.pdf')},
+        content_type='multipart/form-data')
+    assert r.status_code == 302
+    c = NewsletterCampaign.query.one()
+    assert c.pdf_attachment_path and c.pdf_attachment_path.startswith('uploads/newsletter/')
+
+    page = admin_client.get(f'/admin/newsletter/{c.id}').get_data(as_text=True)
+    assert 'bulletin.pdf' in page
+    assert 'Remove attachment' in page
+
+
+def test_pdf_attachment_link_in_email_and_test_send(admin_client, nl_app):
+    nl_app.config.update(NL_ENV)
+    cid = _draft()
+
+    # No attachment yet: the rendered email (and its test-send copy) has
+    # no download link.
+    page = admin_client.get(f'/admin/newsletter/{cid}').get_data(as_text=True)
+    assert 'Download the attached PDF' not in page
+
+    r = admin_client.post(f'/admin/newsletter/{cid}/edit', data={
+        'action': 'save', 'subject': 'Sunday', 'body_text': 'Come!',
+        'pdf': (io.BytesIO(VALID_PDF), 'order-of-service.pdf')},
+        content_type='multipart/form-data')
+    assert r.status_code == 302
+    c = _reload(cid)
+    assert c.pdf_attachment_path
+
+    page = admin_client.get(f'/admin/newsletter/{cid}').get_data(as_text=True)
+    assert 'Download the attached PDF' in page
+    assert 'order-of-service.pdf' in page
+
+    fake = FakeResend()
+    with _patch(fake):
+        admin_client.post(f'/admin/newsletter/{cid}/test')
+    assert len(fake.emails) == 1
+    assert 'Download the attached PDF' in fake.emails[0]['html']
+    assert '/static/uploads/newsletter/' in fake.emails[0]['html']
+
+
+def test_remove_pdf_attachment_clears_path_and_link(admin_client, nl_app):
+    nl_app.config.update(NL_ENV)
+    cid = _draft()
+    r = admin_client.post(f'/admin/newsletter/{cid}/edit', data={
+        'action': 'save', 'subject': 'Sunday', 'body_text': 'Come!',
+        'pdf': (io.BytesIO(VALID_PDF), 'bulletin.pdf')},
+        content_type='multipart/form-data')
+    assert r.status_code == 302
+    c = _reload(cid)
+    stored_path = c.pdf_attachment_path
+    assert stored_path
+
+    r = admin_client.post(f'/admin/newsletter/{cid}/remove-pdf', data={})
+    assert r.status_code == 302
+    c = _reload(cid)
+    assert c.pdf_attachment_path is None
+
+    page = admin_client.get(f'/admin/newsletter/{cid}').get_data(as_text=True)
+    assert 'Download the attached PDF' not in page
+    assert 'Remove attachment' not in page
+
+    fake = FakeResend()
+    with _patch(fake):
+        admin_client.post(f'/admin/newsletter/{cid}/test')
+    assert 'Download the attached PDF' not in fake.emails[0]['html']
 
 
 def test_csrf_required_on_preview(tmp_path, monkeypatch):

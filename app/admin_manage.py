@@ -17,6 +17,7 @@ from flask import render_template, redirect, url_for, flash, request, current_ap
 from flask_login import current_user
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed, FileSize
+from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from wtforms import (
     StringField, PasswordField, TextAreaField, BooleanField, SelectField, DateTimeLocalField
@@ -146,7 +147,16 @@ def account_add():
         else:
             account.permissions = None  # full access by role
         db.session.add(account)
-        db.session.flush()  # need account.id for the log row
+        try:
+            db.session.flush()  # need account.id for the log row
+        except IntegrityError:
+            # Two submissions for the same username/email raced past the
+            # check above — admins.username / admins.email are DB-UNIQUE,
+            # the real guardrail (same pattern as devotion_add's race
+            # guard, and auth.register's email race fix).
+            db.session.rollback()
+            flash('Another account already uses that username or email.', 'danger')
+            return render_template('admin/account_add.html', form=form, selected=selected)
 
         details = f"Role: {account.display_role}. Sections: " + (
             'all (by role)' if account.role in FULL_ACCESS_ROLES else _describe_sections(account.permission_list)
