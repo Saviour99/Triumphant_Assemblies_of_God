@@ -1,7 +1,7 @@
 """
 Member SMS features, all built on Vynfy (app/vynfy_client.py):
 
-* app.vynfy_client.send_sms — the generic send wrapper (success, failure,
+* app.vynfy_client.send_sms: the generic send wrapper (success, failure,
   not-configured, API-key redaction). No real Vynfy call is ever made:
   every HTTP call is mocked at app.vynfy_client.requests.request.
 * Welcome SMS sent on member registration (app/auth.py::register).
@@ -47,7 +47,7 @@ def app(tmp_path, monkeypatch):
     application = create_app('testing')
     application.config['RATELIMIT_ENABLED'] = False
     # Vynfy "configured" for every test here, purely via app.config (no
-    # real key, no real network call — see the module docstring).
+    # real key, no real network call (see the module docstring).
     application.config['VYNFY_API_KEY'] = 'vynfy_test_secret_key'
     application.config['VYNFY_BASE_URL'] = 'https://sms.vynfy.test'
     with application.app_context():
@@ -76,7 +76,7 @@ def _resp(status=200, body=None):
 
 def _dob_for(target, birth_year=1990):
     """A birth date sharing target's month/day (year is irrelevant to the
-    birthday check) — dodges the Feb-29-on-a-non-leap-birth-year crash."""
+    birthday check), dodging the Feb-29-on-a-non-leap-birth-year crash."""
     try:
         return date(birth_year, target.month, target.day)
     except ValueError:
@@ -164,7 +164,10 @@ def test_registration_succeeds_even_if_welcome_sms_fails(app, client, db):
     assert Member.query.filter_by(email='kojo@example.com').first() is not None
 
 
-def test_registration_skips_sms_silently_with_no_phone(app, client, db):
+def test_registration_rejects_missing_phone(app, client, db):
+    """Phone is a required field on the registration form (see
+    MemberRegisterForm.phone, app/forms.py): no member row or welcome SMS
+    on a submission that leaves it blank."""
     with mock.patch('app.sms_notifications.send_sms') as mock_send:
         resp = client.post('/members/register', data={
             'full_name': 'No Phone',
@@ -173,8 +176,8 @@ def test_registration_skips_sms_silently_with_no_phone(app, client, db):
             'password': 'Secret123!',
             'confirm_password': 'Secret123!',
         })
-    assert resp.status_code == 302
-    assert Member.query.filter_by(email='nophone@example.com').first() is not None
+    assert resp.status_code == 200  # re-renders the form with an error, no redirect
+    assert Member.query.filter_by(email='nophone@example.com').first() is None
     mock_send.assert_not_called()
 
 
@@ -238,7 +241,7 @@ def test_bulk_sms_compose_confirm_send_skips_bad_numbers(client, admin_with_sms,
     assert b'Service reminder tomorrow 9am' in resp.data
     assert b'2 member' in resp.data
 
-    # Step 3: send — only the two valid numbers get an SMS.
+    # Step 3: send; only the two valid numbers get an SMS.
     with mock.patch('app.sms_notifications.send_sms', return_value={'ok': True}) as mock_send:
         resp = client.post('/admin/sms/send', data={'confirm': 'yes'}, follow_redirects=True)
     assert resp.status_code == 200

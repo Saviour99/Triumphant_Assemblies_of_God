@@ -8,8 +8,8 @@
     Extra keyword args (placeholder, rows, type, id, autocomplete...) are
     forwarded to the WTForms field unchanged. Any PasswordField rendered
     through this macro automatically gets a show/hide eye-icon toggle
-    (wired up by static/js/password_toggle.js via data-password-toggle —
-    no inline JS, see CSP notes in that file). -#}
+    (wired up by static/js/password_toggle.js via data-password-toggle,
+    no inline JS; see CSP notes in that file). -#}
 {% macro field(f, label=None, help=None, optional=False, cls='form-control') -%}
 {%- set fid = kwargs.get('id', f.id) -%}
 {%- set input_cls = cls ~ (' is-invalid' if f.errors else '') -%}

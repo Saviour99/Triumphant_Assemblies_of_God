@@ -37,7 +37,7 @@ def add_column_if_missing(cursor, table, column, ddl):
 
 # Secondary indexes on columns the admin lists / dashboard / public pages
 # sort or filter by. Mirrored by the db.Index(...) declarations at the end
-# of app/models.py — keep the names in sync.
+# of app/models.py; keep the names in sync.
 PERFORMANCE_INDEXES = [
     ('ix_giving_status_created_at', 'giving', '(status, created_at)'),
     ('ix_members_created_at', 'members', '(created_at)'),
@@ -234,7 +234,7 @@ def init_database():
         if filled:
             print(f"✓ Member IDs assigned to {filled} existing member(s)")
         # Optional date of birth (registration form + member profile page)
-        # and the idempotency guard for `flask sms send-birthdays` — see
+        # and the idempotency guard for `flask sms send-birthdays`, see
         # app/sms_notifications.py.
         add_column_if_missing(cursor, 'members', 'date_of_birth', 'date_of_birth DATE NULL')
         add_column_if_missing(cursor, 'members', 'last_birthday_sms_sent_date',
@@ -305,7 +305,7 @@ def init_database():
         # Admin-managed e-book categories (owner request), superseding the
         # old fixed 'worship'/'leadership' strings. Additive only: the old
         # `category` column stays (never dropped), just widened to NULL
-        # since new rows no longer write to it — scripts/migrate_ebook_categories.py
+        # since new rows no longer write to it. scripts/migrate_ebook_categories.py
         # (ORM, idempotent) seeds the category rows and backfills category_id
         # on existing ebooks.
         cursor.execute("""
@@ -337,7 +337,7 @@ def init_database():
             """)
 
         # One row per Paystack-paid e-book purchase/download grant (guest
-        # purchases allowed, member_id NULL — same shape as 'giving').
+        # purchases allowed, member_id NULL, same shape as 'giving').
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS ebook_purchases (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -408,7 +408,7 @@ def init_database():
         # Newsletters written in the admin and sent as Resend Broadcasts
         # (app/admin_newsletter.py). status: draft|sending|sent|failed.
         # mailchimp_campaign_id is a leftover from the first (Mailchimp)
-        # version — kept, unused; provider/provider_message_id replace it.
+        # version, kept unused; provider/provider_message_id replace it.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS newsletter_campaigns (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -442,7 +442,7 @@ def init_database():
 
         # Per-section admin permissions + soft deactivation.
         # permissions: JSON list of section keys (app/models.py ADMIN_SECTION_KEYS).
-        #   NULL = role default — developer/pastor always get every section, and
+        #   NULL = role default: developer/pastor always get every section, and
         #   existing 'admin' rows keep the full access they had before this column.
         # is_active: FALSE = deactivated (can't sign in); rows are never deleted.
         add_column_if_missing(cursor, 'admins', 'permissions', 'permissions TEXT NULL')
@@ -490,7 +490,7 @@ def init_database():
         """)
 
         # Developer-only integration credentials (/admin/integrations).
-        # value_encrypted is a Fernet token (app/integrations.py) — never
+        # value_encrypted is a Fernet token (app/integrations.py), never
         # plaintext. Missing keys fall back to .env.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS integration_settings (
@@ -503,8 +503,8 @@ def init_database():
                 CONSTRAINT fk_integration_settings_admin FOREIGN KEY (updated_by_admin_id) REFERENCES admins(id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
-        # Audit trail of integration changes: key name / action / who / when
-        # — never the value.
+        # Audit trail of integration changes: key name / action / who / when,
+        # never the value.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS integration_setting_logs (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -535,10 +535,35 @@ def init_database():
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         """)
 
+        # "Our leadership team" board for the About page (full profile:
+        # role pill, title, tags, bio, optional scripture, optional contact
+        # email), managed only by developer + pastor (app/admin_leadership.py,
+        # never a grantable 'admin' section). Starts empty; migrated from
+        # the previously hand-written about.html block by the owner.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS leadership_members (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                full_name VARCHAR(255) NOT NULL,
+                role_pill VARCHAR(255) NOT NULL,
+                title VARCHAR(255) NOT NULL,
+                tags TEXT NULL,
+                bio TEXT NOT NULL,
+                scripture_text TEXT NULL,
+                scripture_citation VARCHAR(255) NULL,
+                contact_email VARCHAR(255) NULL,
+                photo_filename VARCHAR(500) NULL,
+                display_order INT NOT NULL DEFAULT 0,
+                is_published BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at DATETIME NULL,
+                updated_at DATETIME NULL,
+                INDEX idx_leadership_members_public (is_published, display_order)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+
         # Church ministries for the public /ministries page + "know more"
         # detail pages (/ministries/<slug>), managed under the 'ministries'
         # permission (app/admin_ministries.py). slug is URL-safe and unique;
-        # starts empty — the owner (via the real admin add route) seeds the
+        # starts empty: the owner (via the real admin add route) seeds the
         # initial ministries described on the old static page.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS ministries (
@@ -608,7 +633,7 @@ def init_database():
         # Married couples, keyed in by hand under the 'married_couples'
         # section (app/admin_married_couples.py), so each gets an automatic
         # wedding-anniversary SMS (`flask sms send-anniversaries`, app/
-        # sms_notifications.py) — same idempotency guard as the Member
+        # sms_notifications.py), same idempotency guard as the Member
         # birthday SMS. Not linked to Member by foreign key.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS married_couples (
@@ -688,7 +713,7 @@ def init_database():
                                'member_id INT NULL')
 
         # Add the FK separately (can't easily "IF NOT EXISTS" a constraint across
-        # MySQL/MariaDB versions) — check information_schema first.
+        # MySQL/MariaDB versions), so check information_schema first.
         cursor.execute("""
             SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
             WHERE table_schema=%s AND table_name='giving' AND constraint_name='fk_giving_member'
@@ -700,7 +725,7 @@ def init_database():
             """)
 
         # Seed the singleton live-stream settings row (id=1). Never inserted again,
-        # never deleted — the app only ever UPDATEs this one row.
+        # never deleted: the app only ever UPDATEs this one row.
         cursor.execute("SELECT COUNT(*) FROM live_stream_settings")
         if cursor.fetchone()[0] == 0:
             cursor.execute(
@@ -708,7 +733,7 @@ def init_database():
             )
 
         # Seed a starter reading list for the Worship/Leadership blog pages,
-        # once — title/author/summary only, no attached file. Real, publicly
+        # once: title/author/summary only, no attached file. Real, publicly
         # known titles are fine to *list* (that's just a bibliography); the
         # admin uploads an actual file later only for books they have the
         # rights to distribute (see CLAUDE.md).
@@ -752,7 +777,7 @@ def init_database():
                 starter_ebooks
             )
 
-        # Seed sample member testimonies, once — clearly-fabricated sample
+        # Seed sample member testimonies, once: clearly-fabricated sample
         # copy (per the site owner's request), not real people's words.
         cursor.execute("SELECT COUNT(*) FROM testimonies")
         if cursor.fetchone()[0] == 0:
@@ -798,7 +823,7 @@ def init_database():
         # Seed default admin/developer accounts, one time each, keyed on
         # email/username (both are UNIQUE columns) so re-running after the
         # admins table already has rows never collides with an existing
-        # account — it just skips seeding that one and leaves it alone.
+        # account: it just skips seeding that one and leaves it alone.
         # There is deliberately NO fallback password: if *_DEFAULT_PASSWORD
         # isn't set in .env, that account is simply not seeded (a hardcoded
         # default in a public repo is a known credential).
@@ -821,10 +846,10 @@ def init_database():
                     INSERT INTO admins (username, email, password_hash, role)
                     VALUES (%s, %s, %s, %s)
                 """, (username, email, generate_password_hash(password), role))
-                print(f"✓ Default {role} account created — username: {username}, "
+                print(f"✓ Default {role} account created: username: {username}, "
                       f"email: {email}. Log in and change the password immediately.")
             else:
-                print(f"• Skipped seeding {role} account — username '{username}' or "
+                print(f"• Skipped seeding {role} account: username '{username}' or "
                       f"email '{email}' already in use by an existing account.")
 
         seed_account_if_missing(

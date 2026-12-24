@@ -40,7 +40,7 @@ def safe_next_url(target):
 def site_base_url():
     """Configured public base URL (SITE_URL), never derived from the
     request's Host header. Falls back to the request's own root only when
-    SITE_URL is unset (development) — production refuses to start without
+    SITE_URL is unset (development); production refuses to start without
     it (config.ProductionConfig.init_app)."""
     base = (current_app.config.get('SITE_URL') or '').rstrip('/')
     if base:

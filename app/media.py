@@ -3,13 +3,13 @@ Media compression pipeline: images (Pillow), audio + video (ffmpeg).
 
 Two entry points use it:
 
-* Upload hooks — after an upload has passed the existing validation (magic
+* Upload hooks: after an upload has passed the existing validation (magic
   bytes, size limits) and been saved, `optimise_new_image()` shrinks the
   image synchronously, and `schedule_compression()` queues audio/video on a
   single background worker so the admin's request isn't blocked. The
   original file keeps being served until the smaller one atomically
   replaces it (temp file in the same directory + os.replace).
-* `flask media compress` — walks the existing files under app/static/ and
+* `flask media compress`: walks the existing files under app/static/ and
   compresses them, keeping a backup of every replaced original under
   instance/media_originals/ (mirrored paths) plus a JSON manifest so a
   re-run skips work it already did. Safe to interrupt: every file is
@@ -19,7 +19,7 @@ Two entry points use it:
 ffmpeg comes from the imageio-ffmpeg wheel (a static binary shipped via
 pip, so a server needs no apt/brew); a system ffmpeg on PATH is the
 fallback. With neither, audio/video are skipped with a logged warning and
-images still work. ffprobe is never needed — durations/streams are parsed
+images still work. ffprobe is never needed; durations/streams are parsed
 from `ffmpeg -i` output.
 
 Every replacement is guarded: an output is only kept when it is smaller
@@ -66,11 +66,6 @@ DEFAULTS = {
 # raises DecompressionBombError above 2x this; we promote the warning band
 # (1x-2x) to an error too.
 MAX_IMAGE_PIXELS = 40_000_000
-
-# A large opaque PNG upload that looks photographic is stored as JPEG
-# (new uploads only — the filename is ours to choose then).
-PNG_TO_JPEG_MIN_BYTES = 300 * 1024
-PHOTO_MIN_COLOURS = 4096
 
 STDERR_KEEP = 400  # characters of ffmpeg stderr kept in logs ("shortened")
 
@@ -134,7 +129,7 @@ def _finalise(result, src, tmp, *, min_savings, dry_run, backup, force=False,
             result.reason = 'dry-run'
             return result
         # The source may have been deleted/replaced while we worked (e.g. an
-        # admin replaced a sermon mid-encode) — never resurrect or clobber it.
+        # admin replaced a sermon mid-encode): never resurrect or clobber it.
         if stat_before is not None:
             try:
                 st = os.stat(src)
@@ -160,13 +155,6 @@ def _finalise(result, src, tmp, *, min_savings, dry_run, backup, force=False,
 
 # ============ Images ============
 
-def _looks_photographic(im):
-    sample = im.convert('RGB')
-    sample.thumbnail((256, 256))
-    colours = sample.getcolors(maxcolors=PHOTO_MIN_COLOURS)
-    return colours is None  # None = more distinct colours than the cap
-
-
 def _has_private_metadata(im):
     try:
         exif = im.getexif()
@@ -180,11 +168,14 @@ def _has_private_metadata(im):
 def compress_image(path, *, max_px=None, min_savings=0.0, dry_run=False,
                    backup=None, allow_format_change=False):
     """Downscale (never upscale), apply EXIF orientation, strip metadata
-    (EXIF/GPS/XMP — privacy for member photos) and re-encode in place.
+    (EXIF/GPS/XMP, for the privacy of member photos) and re-encode in place.
 
-    Keeps the format and filename. With allow_format_change=True (new
-    uploads only, where we generated the filename) a large opaque
-    photographic PNG is stored as .jpg instead; see result.new_path."""
+    Keeps the format and filename, except with allow_format_change=True
+    (new uploads only, where we generated the filename): a JPEG or PNG is
+    always stored as .webp instead (smaller for both photos and opaque
+    graphics, and keeps any PNG transparency, unlike the old JPEG-only
+    conversion this replaced); see result.new_path. WebP/GIF uploads keep
+    their format."""
     from PIL import Image, ImageOps
 
     result = MediaResult(path=path, kind='image')
@@ -235,14 +226,10 @@ def compress_image(path, *, max_px=None, min_savings=0.0, dry_run=False,
         dest = None
         out_fmt = fmt
 
-        if (allow_format_change and fmt == 'PNG' and result.before >= PNG_TO_JPEG_MIN_BYTES
-                and transparency is None):
-            opaque = im.mode in ('RGB', 'L') or (
-                im.mode in ('RGBA', 'LA') and im.getchannel('A').getextrema()[0] == 255)
-            if opaque and _looks_photographic(im):
-                out_fmt = 'JPEG'
-                dest = os.path.splitext(path)[0] + '.jpg'
-                ext = '.jpg'
+        if allow_format_change and fmt in ('JPEG', 'PNG'):
+            out_fmt = 'WEBP'
+            dest = os.path.splitext(path)[0] + '.webp'
+            ext = '.webp'
 
         save_kwargs = {}
         if out_fmt == 'JPEG':
@@ -253,6 +240,12 @@ def compress_image(path, *, max_px=None, min_savings=0.0, dry_run=False,
         elif out_fmt == 'PNG':
             save_kwargs = dict(optimize=True)
         elif out_fmt == 'WEBP':
+            if im.mode == 'P':
+                # Palette PNGs (simple graphics/icons): keep alpha if the
+                # palette has transparency, else plain RGB.
+                im = im.convert('RGBA' if transparency is not None else 'RGB')
+            elif im.mode not in ('RGB', 'RGBA', 'L'):
+                im = im.convert('RGB')
             save_kwargs = dict(quality=_cfg('MEDIA_WEBP_QUALITY'), method=6, exif=b'')
         elif out_fmt == 'GIF':
             save_kwargs = dict(optimize=True)
@@ -273,7 +266,7 @@ def compress_image(path, *, max_px=None, min_savings=0.0, dry_run=False,
                         backup=backup, force=had_metadata, dest=dest)
         tmp = None
         return out
-    except Exception as exc:  # corrupt file etc. — leave the original alone
+    except Exception as exc:  # corrupt file etc.: leave the original alone
         result.reason = f'error: {exc}'
         log.warning('media: image %s skipped: %s', path, exc)
         return result
@@ -469,7 +462,7 @@ def build_video_argv(ffmpeg, src, dst, info, crf, max_width, preset):
         argv += ['-c:a', 'aac', '-b:a', '96k']
     else:
         argv += ['-an']
-    # Phone videos carry GPS in container metadata — drop all of it.
+    # Phone videos carry GPS in container metadata; drop all of it.
     argv += ['-map_metadata', '-1', '-map_chapters', '-1',
              '-movflags', '+faststart', '-f', 'mp4', dst]
     return argv
@@ -535,8 +528,8 @@ def compress_file(path, **kwargs):
 
 def optimise_new_image(abs_path, rel_path, max_px=None):
     """Compress a just-saved, already-validated image upload. Returns the
-    static/-relative path to store (it changes only when a large opaque
-    PNG photo was stored as .jpg). Never raises."""
+    static/-relative path to store (it changes to .webp for a JPEG/PNG
+    upload; see compress_image's allow_format_change). Never raises."""
     if not _cfg('MEDIA_COMPRESS_ENABLED'):
         return rel_path
     try:
@@ -557,9 +550,9 @@ def process_uploaded_image(abs_path, kind='photo'):
 
     Call it AFTER the existing validation (magic bytes, size) and the
     save. `kind` is 'avatar' (512px long edge) or anything else (1920px).
-    Returns the absolute path of the stored file — usually `abs_path`, but
-    a large opaque photo PNG comes back as the same name with .jpg, so
-    store the basename of the returned path. Never raises."""
+    Returns the absolute path of the stored file: a JPEG/PNG upload comes
+    back as the same name with .webp, so store the basename of the
+    returned path. Never raises."""
     max_px = _cfg('MEDIA_AVATAR_MAX_PX') if kind == 'avatar' else None
     folder, name = os.path.split(abs_path)
     rel = optimise_new_image(abs_path, 'x/' + name, max_px=max_px)

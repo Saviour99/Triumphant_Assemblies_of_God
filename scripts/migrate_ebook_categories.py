@@ -8,7 +8,7 @@ columns/tables:
 
 Entirely additive/updates (per this project's data-safety rule: never a
 destructive, whole-table rewrite) and idempotent via
-app/ebook_categories.py::migrate_legacy_categories() — safe to run again
+app/ebook_categories.py::migrate_legacy_categories(), safe to run again
 if it's ever unclear whether it already ran.
 """
 import os
@@ -17,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # config.py also calls this, but only once `create_app()` actually imports
-# it — too late to read FLASK_ENV below. Load .env here first (same as
+# it, too late to read FLASK_ENV below. Load .env here first (same as
 # init_db.py does at its own top) so this script picks the same
 # environment (and MYSQL_DB) the running app uses.
 from dotenv import load_dotenv  # noqa: E402

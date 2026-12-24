@@ -34,7 +34,7 @@ def test_devotion_add_race_returns_clean_error_not_500(logged_in_admin_client, d
     "already posted today?" pre-check has to see nothing (as it would if a
     concurrent admin's insert lands *after* that check but *before* this
     request's commit), while the database genuinely already has a row for
-    today by commit time — so the UNIQUE constraint on devotion_date fires
+    today by commit time, so the UNIQUE constraint on devotion_date fires
     for real, and the try/except must turn that into a clean redirect
     instead of a 500.
 
@@ -67,7 +67,7 @@ def test_devotion_add_race_returns_clean_error_not_500(logged_in_admin_client, d
 
 
 def test_devotion_add_race_does_not_insert_the_losing_row(logged_in_admin_client, db, monkeypatch):
-    """Same race as above — confirms the loser's row genuinely never
+    """Same race as above: confirms the loser's row genuinely never
     landed (the rollback actually rolled back), not just that the response
     looked clean."""
     winner = Devotion(

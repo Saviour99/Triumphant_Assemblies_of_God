@@ -6,7 +6,7 @@ JSON-encoded; see init_db.py / app/models.py::SiteSetting). Anything not
 in the table falls back to DEFAULTS below, which are the values the site
 shipped with (the old CHURCH_INFO dict + strings that were hardcoded in
 templates). If the table is empty or the database is unreachable the site
-renders with DEFAULTS — it never 500s because of settings.
+renders with DEFAULTS, so it never 500s because of settings.
 
 `get_church_info()` is what templates see as `church_info` (injected for
 every template by the context processor in app/__init__.py). It is cached
@@ -46,7 +46,12 @@ SOCIAL_KEYS = [p[0] for p in SOCIAL_PLATFORMS]
 DEFAULTS = {
     'name': 'Triumphant Assemblies of God (TAG)',
     'tagline': 'A Place of Triumph, Love & Purpose',
-    'address': 'GPFH+9MW, Gbebu Rd, Accra, Ghana',
+    # Display-only text, shown everywhere church_info.address is read
+    # (footer, contact page, homepage, JSON-LD streetAddress). Deliberately
+    # NOT the same as maps_query below: the owner wants the simpler
+    # "Dansoman, Accra" shown on the page while the map/directions keep
+    # pointing at the real pin (Gbebu Rd). Don't make these one field.
+    'address': 'Dansoman, Accra, Ghana',
     'digital_address': 'GA-570-0529',
     'phone': '0501116130',
     'phone_alt': '',
@@ -59,7 +64,7 @@ DEFAULTS = {
     # constituted 1997. (The old footer/meta "since 1998" contradicted it.)
     'founded_year': '1994',
     # Homepage "Souls won" stat (stats-band section): plain admin-typed text,
-    # never computed/rounded — the owner types the figure exactly as they
+    # never computed/rounded: the owner types the figure exactly as they
     # want it shown (e.g. "5,000+", "6,200+").
     'souls_won': '5,000+',
     'giving_note': '',
@@ -93,7 +98,7 @@ SETTING_KEYS = list(DEFAULTS.keys())
 
 # ---- Hero / banner background images --------------------------------------
 # Same key/value `site_settings` table and row shape as DEFAULTS above (a
-# plain string value, upserted via SiteSetting/SiteSettingsLog) — but kept
+# plain string value, upserted via SiteSetting/SiteSettingsLog), but kept
 # in a separate dict, not merged into DEFAULTS/SETTING_KEYS/FIELD_LABELS,
 # because those three drive the generic developer+pastor /admin/site-settings
 # *text* form (SiteSettingsForm._form_values() iterates SETTING_KEYS
@@ -275,7 +280,7 @@ def clean_service_times(rows):
 
 def load_raw_settings():
     """Effective editable values: DEFAULTS (+ HERO_IMAGE_DEFAULTS) overlaid
-    with whatever is stored. Not cached — the admin forms read this. Raises
+    with whatever is stored. Not cached: the admin forms read this. Raises
     on DB errors."""
     from app.models import SiteSetting
     values = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}

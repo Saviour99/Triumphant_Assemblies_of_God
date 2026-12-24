@@ -1,7 +1,7 @@
 """
 Admin dashboard: married couples (People > Married couples).
 
-Pure data entry — the owner's own words were "we'll be giving you the
+Pure data entry. The owner's own words were "we'll be giving you the
 couples at any time", i.e. an ongoing admin task, not a bulk-SMS compose
 flow. Add/edit/delete a couple's names, phone numbers and wedding date;
 the automatic anniversary text itself is sent by the separate `flask sms
@@ -39,7 +39,7 @@ class MarriedCoupleForm(FlaskForm):
 
 def _apply_form(couple, form):
     couple.husband_name = sanitize_text(form.husband_name.data, single_line=True, max_length=255)
-    # phone_number_validator already confirmed these normalize cleanly —
+    # phone_number_validator already confirmed these normalize cleanly;
     # store the E.164 form so the SMS sender never has to re-parse
     # whatever punctuation the admin happened to type.
     couple.husband_phone = normalize_phone(form.husband_phone.data) or form.husband_phone.data.strip()

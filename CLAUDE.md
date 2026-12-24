@@ -1,9 +1,9 @@
-# Triumphant Assemblies of God — Church Management System
+# Triumphant Assemblies of God: Church Management System
 
 Public church website + admin dashboard for Triumphant Assemblies of God
 Ghana (Accra, Gbebu Rd).
 
-## Tech stack (authoritative — not Django)
+## Tech stack (authoritative, not Django)
 
 The original product spec was written with Django-flavored language. This
 repo is, and stays, **Flask**:
@@ -11,14 +11,14 @@ repo is, and stays, **Flask**:
 - **Backend**: Flask 2.3, application-factory pattern (`app/__init__.py`).
 - **ORM**: Flask-SQLAlchemy (`app/models.py`). MySQL via PyMySQL (installed
   as a drop-in `MySQLdb` replacement).
-- **Auth**: Flask-Login (two model classes, one login manager — see below),
+- **Auth**: Flask-Login (two model classes, one login manager, see below),
   Flask-WTF for CSRF + forms, `werkzeug.security` for password hashing.
 - **Frontend**: Jinja2 templates, Bootstrap 5, vanilla JS, Chart.js (admin
-  dashboard, via CDN). Gold (`#C8973A`) / royal blue (`#0D2B6B`) theme —
+  dashboard, via CDN). Gold (`#C8973A`) / royal blue (`#0D2B6B`) theme;
   see `app/static/css/style.css` custom properties.
 - **Payments**: Paystack, called directly via `requests` (no SDK).
 - **Schema bootstrap**: `init_db.py` (raw `MySQLdb`, additive only). Not
-  Alembic/Flask-Migrate — deliberately skipped, see below.
+  Alembic/Flask-Migrate, deliberately skipped, see below.
 
 If you're asked to implement something from the original spec and it says
 "Django," translate it into the Flask equivalent instead of introducing a
@@ -27,7 +27,7 @@ second framework.
 ## Non-negotiable: dependency tracking
 
 **Any package installed (via `pip install`, etc.) must be added to
-`requirements.txt` in the same change — never leave an install untracked.**
+`requirements.txt` in the same change, never leave an install untracked.**
 `requirements.txt` is the single source of truth for what this project
 needs; a dependency that works locally but is missing from it will fail
 the moment someone else (or a fresh deploy) runs `pip install -r
@@ -43,7 +43,7 @@ might be referenced elsewhere (e.g. a member with donation history);
 hard-delete single rows only when nothing else references them (e.g.
 `VideoSermon`, `AudioSermon`). Bulk pruning (e.g. the devotion 60-record
 cap) must be a single bounded `DELETE ... WHERE id IN (...)` targeting only
-the specific excess rows — never a loop of admin-triggered deletes framed
+the specific excess rows, never a loop of admin-triggered deletes framed
 as "clean up everything," never `TRUNCATE`.
 
 This is enforced by a Claude Code hook in `.claude/settings.json` that
@@ -55,7 +55,7 @@ believe it's a false positive, stop and ask rather than working around it.
 
 `init_db.py` is a standalone script (not part of the Flask app) that
 `CREATE DATABASE IF NOT EXISTS`s and then additively creates/alters tables.
-`app/models.py` is a hand-maintained SQLAlchemy mirror of the same tables —
+`app/models.py` is a hand-maintained SQLAlchemy mirror of the same tables;
 **keep the two in sync by hand** when you add a column or table. There is
 no `db.create_all()` anywhere in the app lifecycle and no Alembic/
 Flask-Migrate; this is a single-developer project and additive raw SQL is
@@ -64,12 +64,12 @@ simpler to audit against the no-DROP rule than a migrations framework. Run
 
 ## Auth architecture
 
-Two separate model classes — `Admin` and `Member` (`app/models.py`) — share
+Two separate model classes, `Admin` and `Member` (`app/models.py`), share
 one `flask_login.LoginManager`. Each model's `get_id()` returns a
 compound id (`"admin:<id>"` / `"member:<id>"`); the shared `user_loader` in
 `app/__init__.py` dispatches on the prefix. This exists because Admin and
 Member are structurally different (separate login pages, separate
-password-reset flows, near-zero field overlap) — don't collapse them into
+password-reset flows, near-zero field overlap): don't collapse them into
 a single `User(role)` table.
 
 `Admin.role` is one of `'admin' | 'developer' | 'pastor'` (plain
@@ -78,8 +78,8 @@ blue/developer, green/pastor).
 
 **Per-section permissions.** The admin dashboard is split into section
 keys, grouped like the sidebar (`ADMIN_SECTION_GROUPS` in `app/models.py`):
-Overview — `dashboard`, `giving`, `live_stream`; People — `members`,
-`prayer_requests`, `messages`, `newsletter`; Content — `video_sermons`,
+Overview: `dashboard`, `giving`, `live_stream`; People: `members`,
+`prayer_requests`, `messages`, `newsletter`; Content: `video_sermons`,
 `audio_sermons`, `devotions`, `ebooks`, `testimonies`, `events`.
 - Developer and Pastor always have every section (`Admin.permissions` is
   ignored/NULL for them). Pastor = full content access, but no account
@@ -99,12 +99,12 @@ Overview — `dashboard`, `giving`, `live_stream`; People — `members`,
 - `Admin.can(key)` / `Admin.permission_list` are the single source of
   truth; templates use `current_user.can('members')`.
 - Enforcement is server-side: every section route uses
-  `@permission_required('<key>')` (`app/decorators.py`) — a denied admin
+  `@permission_required('<key>')` (`app/decorators.py`): a denied admin
   is flashed and redirected to the dashboard (JSON `/admin/api/*` → 403).
   `/admin/dashboard` itself stays open to any active admin (it's the
   landing page); without `dashboard` it shows only links to their
   sections. With `dashboard`, each figure/chart/list is limited to sections
-  the admin has — `/admin/api/chart-data` and `/admin/api/recent-activity`
+  the admin has; `/admin/api/chart-data` and `/admin/api/recent-activity`
   filter the same way and are cached per permission set
   (`_permission_cache_key`), so admins never share a cached payload.
   The sidebar hides links the account can't use. Any new admin route must
@@ -115,7 +115,7 @@ Overview — `dashboard`, `giving`, `live_stream`; People — `members`,
 (name, email, role, temporary password via the in-page generator, active
 toggle, section checkboxes); the account edit page has an Access panel
 (role, active, sections) and an Access history table. Accounts are never
-deleted — `admins.is_active` (`Admin.is_active_account`) soft-deactivates
+deleted; `admins.is_active` (`Admin.is_active_account`) soft-deactivates
 them: `login_user()` refuses them and the admin decorators sign out a
 deactivated admin on their next request. Lockout guard: a developer can't
 demote or deactivate themselves, and at least one active developer must
@@ -128,20 +128,38 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
 - `app/decorators.py`: `@admin_required` / `@member_required`, layered on
   top of Flask-Login's session handling, so a logged-in Member can't hit
   `/admin/*` and vice versa. `@permission_required(section_key)` adds the
-  per-section check above. `@developer_required` is stricter still —
+  per-section check above. `@developer_required` is stricter still:
   only `role == 'developer'` passes, used for account management and the
   login-audit log.
 - Admin sessions get a shorter idle timeout (`ADMIN_SESSION_LIFETIME` in
   `config.py`, enforced in `app/__init__.py`'s `before_request` hook) than
   the general 7-day member session.
+- **Admin URL is obscurity-hardened, not just permission-gated.** The admin
+  blueprint's URL prefix comes from `config.py`'s `ADMIN_URL_PREFIX`
+  (default a non-dictionary-word `/portal-9f3ac7d1`, overridable via the
+  `ADMIN_URL_PREFIX` env var; `TestingConfig` pins it to `/admin` so the
+  test suite's hardcoded paths keep working). `app/__init__.py` reads it
+  for blueprint registration, the admin-session-timeout check, the
+  JSON-vs-redirect `_wants_json()` helper, and the 413 gallery-upload
+  handler; `app/decorators.py::permission_required` reads it for its
+  JSON-vs-redirect branch; `app/routes.py`'s `robots.txt` route reads it
+  for the `Disallow` line. `app/admin.py`'s `Blueprint('admin', ...)` is
+  deliberately registered with **no** `url_prefix` of its own; it's always
+  supplied at `register_blueprint()` time from this config value. Any new
+  code that needs the admin path prefix must read
+  `current_app.config['ADMIN_URL_PREFIX']`, never hardcode `/admin`. This
+  sits on top of, not instead of, the existing `noindex`/`robots.txt`/
+  rate-limiting defenses above: real access control is still
+  `@admin_required`/`@permission_required`, the URL is just not
+  guessable.
 - Password reset (`app/admin.py`, `app/auth.py`): `itsdangerous`
   time-limited, single-use tokens (30 min, `RESET_TOKEN_MAX_AGE`) +
   `app/email_utils.py::send_password_reset()` (branded HTML + text,
   `app/templates/email/transactional.html`, links built from `SITE_URL`).
-  The response is always the same generic flash — never branch on
+  The response is always the same generic flash: never branch on
   whether the email sent.
 - Transactional email (`app/email_utils.py::send_email()`): provider
-  chosen per send — `RESEND_API_KEY` set → Resend (via
+  chosen per send: `RESEND_API_KEY` set → Resend (via
   `app/resend_client.py`, the single shared Resend HTTP client: plain
   `requests`, Idempotency-Key, one retry on 429/5xx, `ResendError`);
   else `SMTP_HOST` → smtplib; else not sent (recipient/subject logged;
@@ -154,9 +172,9 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
   (`app/routes.py::_notify_donation_completed`, called only when
   `_set_donation_status_once(..., 'completed')` returned True, so verify +
   webhook send exactly one alert) (`notify_church()`: rendered in
-  the request, sent from a daemon thread — one attempt, 5s timeout, never
+  the request, sent from a daemon thread, one attempt, 5s timeout, never
   raises or delays the form). Prayer alerts carry no name/contact/topic/
-  text — only a timestamp + link to `/admin/prayer-requests`.
+  text, only a timestamp + link to `/admin/prayer-requests`.
   Keys are read at call time via `app/integrations.py::get_integration`
   (admin-saved > config/env).
 - Integrations (`/admin/integrations`, `app/admin_integrations.py`,
@@ -177,12 +195,12 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
   endpoint. Nothing is wired into `auth.register` yet (registration fields
   pending) and `is_enabled()` is False until a key is saved, so an
   unconfigured install never makes a Vynfy call. The full API reference is
-  behind a Vynfy login — see the module docstring's OWNER TODO. Stored in `integration_settings`, every value
+  behind a Vynfy login: see the module docstring's OWNER TODO. Stored in `integration_settings`, every value
   Fernet-encrypted (key = `INTEGRATIONS_ENCRYPTION_KEY`, else HKDF-SHA256
   of `SECRET_KEY`); rotating either makes saved values undecryptable →
   treated as unset (falls back to .env) and shown as "Needs re-entering".
   Any module needing one of these keys must read it with
-  `get_integration(key, default)` — never `current_app.config`/`os.environ`
+  `get_integration(key, default)`, never `current_app.config`/`os.environ`
   directly, never the table. It never raises (missing table → env, logged
   once); only ciphertext is cached (Flask-Caching, 60s, invalidated on
   save). Secrets are masked (`re_••••1234`, `sk_test_••••1234`), never rendered/logged/flashed;
@@ -193,20 +211,20 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
 
 ## Blueprints
 
-- `main_bp` / `api_bp` (`app/routes.py`) — public site + JSON API.
-- `admin_bp` (`app/admin.py`, `/admin` prefix) — dashboard, member mgmt,
+- `main_bp` / `api_bp` (`app/routes.py`): public site + JSON API.
+- `admin_bp` (`app/admin.py`, `/admin` prefix): dashboard, member mgmt,
   sermons, devotions, live-stream toggle, giving overview. Account
   management (add/access/activate), testimonies and events routes live in
   `app/admin_manage.py`, registered on the same `admin_bp` (imported at the
   bottom of `app/admin.py`).
-- `auth_bp` (`app/auth.py`, `/members` prefix) — member register/login/
+- `auth_bp` (`app/auth.py`, `/members` prefix): member register/login/
   logout/profile/password-reset.
 
 ## Feature checklist (spec → implementation)
 
 - [x] Admin login (dedicated page, session timeout, forgot password)
 - [x] Member registration/login/profile/password-reset on the public site
-- [x] "Go Live" toggle (`LiveStreamSetting`, singleton row, `admin_bp`) —
+- [x] "Go Live" toggle (`LiveStreamSetting`, singleton row, `admin_bp`):
       public live-stream section on the homepage only renders when live
 - [x] Member management (admin CRUD, soft delete, profile + donation
       history view)
@@ -220,7 +238,7 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
 - [x] Daily devotion management: one per day (app-level pre-check + DB
       `UNIQUE` constraint on `devotion_date`), auto-set date, latest-60
       pruning (`app/admin.py::devotion_add`). The pre-check is TOCTOU-racy
-      by nature (two admins could both pass it before either commits) —
+      by nature (two admins could both pass it before either commits);
       the DB `UNIQUE` constraint is the real guardrail; the commit is
       wrapped in `try/except IntegrityError` so a genuine race ends in a
       clean flash message, not a 500.
@@ -237,23 +255,23 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
       `app/routes.py::_set_donation_status_once` (a single conditional
       `UPDATE ... WHERE status IN (...)`, never a Python read-then-write)
       so they can't double-process or race each other:
-      - `/api/paystack/verify` — client-triggered after the Inline JS
+      - `/api/paystack/verify`: client-triggered after the Inline JS
         popup closes; calls Paystack's verify-transaction API before
-        trusting anything. Best-effort — the browser might never call it.
-      - `/api/paystack/webhook` — server-to-server, authoritative
+        trusting anything. Best-effort: the browser might never call it.
+      - `/api/paystack/webhook`: server-to-server, authoritative
         fallback for when the browser doesn't call verify (closed tab,
         dropped network). Trusts the payload only after checking the
         `X-Paystack-Signature` header (HMAC-SHA512 over the raw body with
         the current `PAYSTACK_SECRET_KEY`, read via `get_integration` on
         every call); exempted from CSRF (no session on a
-        server-to-server call — the signature is the auth) and from
+        server-to-server call, the signature is the auth) and from
         rate-limiting (exempted via `@limiter.exempt`, since it's Paystack
         calling in, not a public user). To use this in production, add
         `https://<your-domain>/api/paystack/webhook` as the webhook URL
         in the Paystack dashboard (the URL is also shown on Admin >
         Integrations). Use the same mode (test/live) for the webhook as
         for the saved secret key.
-- [x] Contact page map (keyless Google Maps embed, real address — no
+- [x] Contact page map (keyless Google Maps embed, real address, no
       invented coordinates) + "Get Directions" via `navigator.geolocation`
 - [x] Newsletter via Resend Broadcasts (`app/admin_newsletter.py` routes
       on `admin_bp`; `app/newsletter_resend.py` = contacts/broadcasts calls
@@ -274,7 +292,7 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
       stuck >15 min can be reset ("Mark as not sent") after checking the
       broadcast status. Settings: `RESEND_API_KEY` (Full access),
       `RESEND_AUDIENCE_ID`, `MAIL_FROM` (Integrations page or env),
-      `SITE_URL` (env) — without them drafting/preview still works,
+      `SITE_URL` (env); without them drafting/preview still works,
       sending is disabled. `mailchimp_campaign_id` column is a legacy
       leftover, unused.
 - [x] CSRF on every POST route/form; parameterized queries via the ORM
@@ -283,26 +301,27 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
       digital address, maps search text, service times (structured rows),
       office hours, social links (per-platform host check), giving
       bank/MoMo note, footer about, tagline, founded year, leader emails.
-      **Only roles developer + pastor** (`@roles_required`), never a
-      grantable section for 'admin'. Key/value table `site_settings` +
+      **Only role developer** (`@roles_required`, `SETTINGS_ROLES` in
+      `app/admin_site_settings.py`), not pastor, never a grantable section
+      for 'admin'. Key/value table `site_settings` +
       audit table `site_settings_logs`. Templates read `church_info`
       (context processor, cached via Flask-Caching, cleared on save;
       `site_settings` is an alias). Missing keys / DB errors fall back to
-      `site_settings.DEFAULTS` — **don't hardcode phone/email/times/social
+      `site_settings.DEFAULTS`. **Don't hardcode phone/email/times/social
       URLs in templates; add a setting instead.** Routes no longer pass
       `CHURCH_INFO` (legacy dict in `routes.py`, unused).
 - [x] Gallery (`app/admin_gallery.py` on `admin_bp`, public
       `main.gallery` in `app/routes.py`): tables `gallery_photos` /
       `gallery_videos`. Section key `gallery` is **always granted to every
       admin account** (`ALWAYS_GRANTED_SECTIONS`, see Per-section
-      permissions) — all three roles add and delete, still enforced by
+      permissions); all three roles add and delete, still enforced by
       `@permission_required('gallery')`. Admin `/admin/gallery/photos`
       (multi-file upload, up to 20 at a time, magic-byte JPEG/PNG/WebP,
       8 MB each, caption/album/date per batch, edit, single-row delete
       that also removes the file) and `/admin/gallery/videos` (YouTube
       link validated with `is_youtube_url` + `youtube_embed_url`, or an
-      MP4/WebM upload ≤15 MB inside the 16 MB `MAX_CONTENT_LENGTH` — not
-      raised; longer videos go on YouTube — optional poster, background
+      MP4/WebM upload ≤15 MB inside the 16 MB `MAX_CONTENT_LENGTH` (not
+      raised; longer videos go on YouTube), optional poster, background
       compression via `media.schedule_compression`). Images go through
       `media.process_uploaded_image`. A 413 under `/admin/gallery/` is
       flashed back to the page instead of the JSON error. Public
@@ -313,6 +332,31 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
       CSP) or `<video controls preload="none" poster>`, empty states,
       paging per section; listed in `sitemap.xml`. Tests:
       `tests/test_gallery.py`.
+- [x] "Our leadership team" board on the About page (`app/admin_leadership.py`
+      on `admin_bp`, model `LeadershipMember`, helpers in
+      `app/leadership.py`): full profiles (role pill, title, tags, rich bio,
+      optional scripture quote + citation, optional contact email, photo)
+      with up/down reordering and publish toggle, same CRUD shape as
+      `app/admin_executives.py` but **restricted to developer + pastor only**
+      (`LEADERSHIP_ROLES` in `app/admin_leadership.py`, via
+      `@roles_required`; never a grantable 'admin' section, same pattern as
+      Site settings). This replaced a fully hand-written HTML block in
+      `about.html` (4 real leaders hardcoded with inline `<b>`/`<em>` markup
+      and reading their contact emails from Site settings'
+      `leader_emails.<key>` values); those `leader_email_*` Site settings
+      fields are now unused leftovers (kept, not removed, same as
+      `CHURCH_INFO`/`mailchimp_campaign_id`), superseded by each leader's own
+      `contact_email`. `about.html`'s leadership section is hidden entirely
+      until at least one row is published, same as Executives. `bio` /
+      `scripture_text` use the same lightweight **bold**-only markup as
+      `Ministry.detail_content` (`app/ministries.py::render_detail_content`):
+      no raw HTML is ever stored, so italics from the old hand-written
+      version were dropped when the original 4 leaders were migrated into
+      the table. Photos are stored under `static/uploads/leadership/`
+      (random names, same convention as Executives); the pre-migration
+      static files (`pastor_about.jpg`, `deacon_james.jpg`, `deacon_eric.jpg`,
+      `deaconess_evelyn.jpg`) are orphaned but left in place. Tests:
+      `tests/test_leadership.py`.
 - [x] Member SMS via Vynfy (`app/vynfy_client.py::send_sms`,
       `app/sms_notifications.py`): welcome text sent best-effort right
       after registration (`app/auth.py::register`); admin **Bulk SMS**
@@ -322,7 +366,7 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
       `Member.date_of_birth` matches today, guarded against double-sending
       by `Member.last_birthday_sms_sent_date`. The birthday send is a
       Flask CLI command, **not** an in-process scheduler (multiple
-      Gunicorn workers would each fire it) — an operator must add a cron
+      Gunicorn workers would each fire it); an operator must add a cron
       entry, e.g.:
       `0 7 * * * cd /path/to/project && /path/to/venv/bin/flask sms send-birthdays`
       Nothing inside the app process triggers it on its own. `Member.
@@ -332,16 +376,16 @@ by `init_db.py` from `.env` (`ADMIN_DEFAULT_*` / `DEVELOPER_DEFAULT_*` /
 - [x] Married-couple anniversary SMS, same shape as the birthday SMS
       above: admin **Married couples** (section key `married_couples`,
       People group, `/admin/married-couples` add/edit/delete,
-      `app/admin_married_couples.py`) is pure data entry — husband/wife
-      name + phone, wedding date — for couples added "at any time" per
+      `app/admin_married_couples.py`) is pure data entry: husband/wife
+      name + phone, wedding date, for couples added "at any time" per
       the owner; model `MarriedCouple` (`app/models.py`). A daily
       `flask sms send-anniversaries` command (also in `app/
       sms_notifications.py`, same `sms_cli` AppGroup as send-birthdays)
       finds couples whose `wedding_date` month/day matches today and
-      sends two separate texts — one to `husband_phone`, one to
-      `wife_phone` — guarded against double-sending by `MarriedCouple.
+      sends two separate texts, one to `husband_phone`, one to
+      `wife_phone`, guarded against double-sending by `MarriedCouple.
       last_anniversary_sms_sent_date`. Also **not** an in-process
-      scheduler — needs its own cron entry, e.g.:
+      scheduler; needs its own cron entry, e.g.:
       `0 10 * * * cd /path/to/project && /path/to/venv/bin/flask sms send-anniversaries`
 
 ## Media compression (`app/media.py`)
@@ -354,19 +398,23 @@ skipped with a warning). ffprobe is never needed.
   `MEDIA_AVATAR_MAX_PX` (512), never upscaled; JPEG q82 progressive, PNG
   optimize (transparency kept), WebP q80; animated GIFs left alone;
   decompression bombs (>40 MP) rejected. Replaced only if smaller (a file
-  carrying EXIF/GPS is always replaced — privacy).
+  carrying EXIF/GPS is always replaced, for privacy).
 - Audio: MP3 → `MEDIA_AUDIO_BITRATE` (96k), mono stays mono, skipped if
   already ≤ ~106 kb/s. Video: H.264 CRF `MEDIA_VIDEO_CRF` (28), ≤1280 px
   wide, yuv420p, AAC 96k / `-an`, faststart, container metadata removed.
   Both need a duration sanity check (±1%) before replacing. Handled
-  extensions: `.mp3` / `.mp4 .m4v .mov` — a `.webm` gallery upload is left
+  extensions: `.mp3` / `.mp4 .m4v .mov`; a `.webm` gallery upload is left
   as uploaded (re-encoding it would change format and filename).
 - Every swap is temp-file-in-same-dir + `os.replace` (atomic). PDFs never.
 - **Upload hooks (call these from any new upload path)**, always AFTER
   the existing validation + save:
   - `media.process_uploaded_image(abs_path, kind='photo'|'avatar')` →
-    returns the stored absolute path (a large opaque PNG photo may come
-    back as `.jpg` — store the returned basename). Synchronous, never raises.
+    returns the stored absolute path. **Any JPEG/PNG upload is always
+    converted to `.webp`** (`compress_image(..., allow_format_change=True)`;
+    WebP handles both photos and opaque/transparent graphics better than
+    the format kept, so this superseded an earlier narrower "large opaque
+    PNG → JPEG" rule); store the returned basename, never assume the
+    original extension. Synchronous, never raises.
   - `media.schedule_compression(abs_path)` → audio/video on a single
     background worker; the original is served until replaced.
   - (`optimise_new_image(abs, rel, max_px)` is the rel-path variant used by
@@ -379,11 +427,41 @@ skipped with a warning). ffprobe is never needed.
   (size+mtime+sha256) so re-runs skip; replaces only on ≥5% savings
   (hero.mp4 ≥10%); favicons and logos/icons <50 KB skipped. Tests:
   `tests/test_media.py`.
+- **Static site images** (not uploads): every JPEG/PNG actually referenced
+  by a template got a one-off `.webp` sibling generated alongside it
+  (`logo3.jpg`, `logo_ag.png`, `logo2.png`, `pastor_home.jpg`, the
+  `img/content/*.jpg` set used on the homepage/ministries/events pages,
+  and the pre-existing `img/pages/*.jpg` banner set, which had `.webp`
+  twins sitting unused until this). Every `<img>` for one of these became
+  `<picture><source type="image/webp">...<img ...></picture>`; both
+  `style.css` and `admin.css` have `picture { display: contents; }` at
+  the top so adding that wrapper never changes layout (grid/flex child
+  order, `position: absolute`, etc. all still target the `<img>`
+  directly). `app/templates/public/_page_header.html`'s shared banner
+  macro does this generically via the Jinja global
+  `static_webp_variant(path)` (`app/utils.py`: returns the `.webp`
+  sibling's static-relative path only if it exists on disk, else `None`,
+  so a missing twin never breaks the page) — this one change covers every
+  page that calls `page_header()`, including developer-uploaded hero
+  images once they start saving as `.webp` (see above), with no further
+  template edits needed. Images with **no** template reference anywhere
+  (`logo.jpg`, `pastor1.jpg`, `tag.jpg`, etc.) were left alone: converting
+  a file nothing ever loads has no performance effect. Favicons/app icons
+  (`favicon*.png`, `apple-touch-icon.png`, `android-chrome-*.png`) and
+  email-template images (`logo_url` in `email/*.html`, read by mail
+  clients with poor/no WebP support) are deliberately never converted.
 
 ## Location
 
-"Triumphant Assemblies of God Ghana" — GPFH+9MW, Gbebu Rd, Accra, Ghana
-(owner-confirmed; corrects the earlier "Dansoman, between Atomic and
-Glefe" text). Used as the literal address string for the contact-page map
-and directions link (`app/templates/public/contact.html`) — don't invent
-lat/lng coordinates for it.
+Two deliberately different strings (`app/site_settings.py::DEFAULTS`),
+both owner-confirmed; don't collapse them into one field or "fix" one to
+match the other:
+- `maps_query`: "Triumphant Assemblies Of God, GPFH+9MW, Gbebu Rd, Accra"
+  (GPFH+9MW, Gbebu Rd). The real pin: every map embed, "Get directions"
+  link and the contact-page iframe's accessible title read this, via
+  `maps_embed_url` / `maps_directions_url` / `maps_search_url`
+  (`app/site_settings.py`). Don't invent lat/lng coordinates for it.
+- `address`: "Dansoman, Accra, Ghana". Display-only text: footer, contact
+  page, homepage address block, meta description, JSON-LD
+  `streetAddress`. Shown to visitors instead of the GPS/plus-code string,
+  but intentionally not what the map/directions actually point to.

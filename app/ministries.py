@@ -156,7 +156,7 @@ def get_published_ministries():
 def get_published_ministry_by_slug(slug):
     """One published ministry (with detail_content) for the "know more"
     page, or None if the slug doesn't exist / isn't published. Not cached
-    (one row, low traffic) — always reads the live record."""
+    (one row, low traffic); always reads the live record."""
     from app.models import Ministry
     if not slug:
         return None

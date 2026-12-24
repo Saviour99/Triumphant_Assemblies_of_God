@@ -87,7 +87,7 @@ def member_import_template():
 @permission_required('members')
 def member_export_csv():
     """Every member, every field the import can accept plus a few the
-    admin list doesn't show — the import feature's missing counterpart."""
+    admin list doesn't show: the import feature's missing counterpart."""
     from app.models import Member
     members = Member.query.order_by(Member.full_name.asc()).all()
     stamp = datetime.now(timezone.utc).strftime('%Y%m%d')

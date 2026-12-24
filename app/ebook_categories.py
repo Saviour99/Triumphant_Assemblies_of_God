@@ -2,7 +2,7 @@
 E-book categories (owner request: "let the admin add more categories").
 
 Admin CRUD lives in app/admin_ebook_categories.py (routes on admin_bp,
-'ebooks' section key — the same permission that already gates e-book
+'ebooks' section key, the same permission that already gates e-book
 management, so this doesn't need a new sidebar entry/permission). The
 public reading-list pages (app/routes.py::blog_worship / blog_leadership /
 blog_ebook_category) read get_active_categories() for the category chips
@@ -13,7 +13,7 @@ described in CLAUDE.md's ebooks section: it seeds 'Worship' and
 'Leadership' (from the old fixed Ebook.category strings) plus 'Books' (the
 owner asked for it by name), then backfills Ebook.category_id on every
 existing row so nothing stops resolving to a real category. Safe to import
-and re-run any number of times — see scripts/migrate_ebook_categories.py.
+and re-run any number of times; see scripts/migrate_ebook_categories.py.
 """
 
 import re
@@ -48,7 +48,7 @@ def slugify(text):
 
 
 def unique_category_slug(name, requested_slug=None, exclude_id=None):
-    """A unique, URL-safe slug for an EbookCategory — `requested_slug` if
+    """A unique, URL-safe slug for an EbookCategory: `requested_slug` if
     given, else derived from `name`; 'category' if both are empty. Appends
     -2, -3, ... on collision (exclude_id lets an edit keep its own slug)."""
     from app.models import EbookCategory
@@ -67,7 +67,7 @@ def unique_category_slug(name, requested_slug=None, exclude_id=None):
 
 def get_active_categories():
     """Active categories, in admin display order, for the public category
-    chips/tabs — cached as plain dicts (never ORM objects). Invalidated by
+    chips/tabs, cached as plain dicts (never ORM objects). Invalidated by
     clear_ebook_categories_cache() on every admin change. Never raises: a
     DB error renders the page with no chips rather than a 500."""
     cached = cache.get(LIST_CACHE_KEY)

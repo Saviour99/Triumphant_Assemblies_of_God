@@ -1,5 +1,5 @@
 """
-Admin: Integrations (API keys) — DEVELOPER ONLY.
+Admin: Integrations (API keys). DEVELOPER ONLY.
 
 /admin/integrations lets the developer enter every third-party key in the
 dashboard instead of .env, grouped as Payments (Paystack secret + public
@@ -311,7 +311,7 @@ def _connection_test(key, run):
         return redirect(url_for('admin.integrations'))
     try:
         result = run()
-    except Exception as exc:  # noqa: BLE001 — never surface internals/keys
+    except Exception as exc:  # noqa: BLE001 (never surface internals/keys)
         log.warning('Connection test for %s failed: %s', key, type(exc).__name__)
         result = {'ok': False, 'message': 'The test could not be completed.'}
     _audit(key, 'test_ok' if result['ok'] else 'test_failed')

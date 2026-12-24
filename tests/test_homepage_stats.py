@@ -89,7 +89,7 @@ def _seed_members(n):
     (100, '100', '100', True),   # 100+: now in the rounded-floor regime
     (244, '200', '200', True),
     (999, '900', '900', True),
-    (1000, '1,000', '1000', True),   # exactly 1000 still reads "1,000+" —
+    (1000, '1,000', '1000', True),   # exactly 1000 still reads "1,000+":
     (2500, '2,000', '2000', True),   # it's still a rounded floor, not a precise count
 ])
 def test_homepage_members_stat(tmp_path, monkeypatch, member_count, expected_display, expected_counter, expect_plus):

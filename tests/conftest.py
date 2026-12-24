@@ -1,11 +1,11 @@
 """
 Shared pytest fixtures. Tests run against the dedicated `tag_church_test`
-database (see config.py::TestingConfig) — never the real app database.
+database (see config.py::TestingConfig), never the real app database.
 
 Uses db.create_all()/drop_all() to manage the isolated test schema only.
 This is intentionally different from the rest of the project (init_db.py
 is additive-only and is the schema source of truth for the real database
-per CLAUDE.md) — a throwaway per-test-run schema on a dedicated test DB
+per CLAUDE.md): a throwaway per-test-run schema on a dedicated test DB
 doesn't touch real data and is standard pytest practice.
 """
 import pytest

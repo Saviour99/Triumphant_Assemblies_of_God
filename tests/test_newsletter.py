@@ -1,7 +1,7 @@
 """
 Newsletter (Resend Broadcasts) tests. Self-contained: they run against a
 throwaway SQLite file in pytest's tmp_path, and every HTTP call to Resend
-is mocked at app.resend_client.requests.request — nothing touches the
+is mocked at app.resend_client.requests.request, so nothing touches the
 network.
 """
 import io
@@ -253,7 +253,7 @@ def test_email_template_modes_and_absolute_logo(nl_app):
     assert 'src="https://church.example.org/static/img/logo2.png"' in html
     assert 'Sub &lt;b&gt;' in html and 'Sub <b>' not in html
     assert 'Pre &lt;i&gt;' in html
-    assert 'GPFH+9MW, Gbebu Rd, Accra, Ghana' in html
+    assert 'Dansoman, Accra, Ghana' in html
     assert 'v:roundrect' in html and 'href="https://x.org"' in html
     assert 'RESEND_UNSUBSCRIBE_URL' not in test and 'href="https://church.example.org"' in test
     assert 'RESEND_UNSUBSCRIBE_URL' not in prev

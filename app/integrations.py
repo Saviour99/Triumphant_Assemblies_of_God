@@ -87,7 +87,7 @@ INTEGRATION_KEYS = {
     'RECAPTCHA_SITE_KEY': {
         'label': 'reCAPTCHA site key', 'secret': False, 'group': 'security',
         'help': 'Google reCAPTCHA admin console > your site > Site key. Public, '
-                'safe to embed in page HTML — not a secret, shown here for '
+                'safe to embed in page HTML, not a secret, shown here for '
                 'storage consistency with the other integrations. Not wired into '
                 'any form yet.',
     },
@@ -214,7 +214,7 @@ def get_integration(key, default=None):
 
 def integration_status(key):
     """For the admin page: {'source': 'admin'|'env'|'unset', 'needs_reentry',
-    'masked'} — never contains a secret value."""
+    'masked'}; never contains a secret value."""
     meta = INTEGRATION_KEYS.get(key, {})
     token = _saved_ciphertexts().get(key)
     needs_reentry = False

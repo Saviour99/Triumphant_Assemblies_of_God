@@ -13,7 +13,7 @@ from app.utils import is_youtube_url, is_facebook_url
 
 
 def phone_number_validator(form, field):
-    """Required, valid-looking phone number — same normalizer used to send
+    """Required, valid-looking phone number: same normalizer used to send
     SMS (app.site_settings.normalize_phone), so a number that fails here
     could never be texted anyway. Shared by any form collecting a phone
     number to send an SMS to (e.g. MarriedCoupleForm)."""
@@ -23,7 +23,7 @@ def phone_number_validator(form, field):
 
 def wedding_date_validator(form, field):
     """Required wedding date: not in the future, not absurdly old (>120
-    years ago) — same bounds as date_of_birth_validator, just phrased for
+    years ago), same bounds as date_of_birth_validator, just phrased for
     a wedding."""
     if not field.data:
         return
@@ -35,7 +35,7 @@ def wedding_date_validator(form, field):
 
 
 def youtube_url_validator(form, field):
-    """Only allow youtube.com/youtu.be URLs — this value is embedded
+    """Only allow youtube.com/youtu.be URLs: this value is embedded
     directly in an <iframe src> on the public site."""
     if field.data and not is_youtube_url(field.data):
         raise ValidationError('Must be a valid YouTube URL (youtube.com or youtu.be).')
@@ -55,7 +55,7 @@ def date_of_birth_validator(form, field):
 
 
 def facebook_url_validator(form, field):
-    """Only allow facebook.com/fb.watch URLs — this value is embedded in
+    """Only allow facebook.com/fb.watch URLs: this value is embedded in
     Facebook's keyless video-plugin iframe on the public site."""
     if field.data and not is_facebook_url(field.data):
         raise ValidationError('Must be a valid Facebook URL (facebook.com).')
@@ -117,12 +117,12 @@ class AdminAccountManageForm(FlaskForm):
 class MemberRegisterForm(FlaskForm):
     full_name = StringField('Full Name', validators=[DataRequired(), Length(max=255)])
     email = StringField('Email', validators=[DataRequired(), Email(check_deliverability=True)])
-    phone = StringField('Phone', validators=[Optional(), Length(max=50)])
-    # Optional for now — the full registration-field redesign is still
+    phone = StringField('Phone', validators=[DataRequired(), phone_number_validator, Length(max=50)])
+    # Optional for now; the full registration-field redesign is still
     # pending from the owner. Used later for the birthday SMS.
     date_of_birth = DateField('Date of Birth', validators=[Optional(), date_of_birth_validator])
     # Choices populated at request time from the published ministries list
-    # (auth.py::register) — value is the Ministry's slug, same convention
+    # (auth.py::register); value is the Ministry's slug, same convention
     # as the /volunteer form's 'ministry' field (api_bp.volunteer_form);
     # '' means "no preference yet" and maps to Member.ministry_id = NULL.
     ministry = SelectField('Ministry you would like to join', choices=[], default='', validators=[Optional()])
@@ -198,7 +198,7 @@ class AudioSermonForm(FlaskForm):
 
 
 class AudioSermonEditForm(FlaskForm):
-    """Same as AudioSermonForm, but the audio file is optional — leave it
+    """Same as AudioSermonForm, but the audio file is optional. Leave it
     blank to keep the existing upload and only change the other fields."""
     title = StringField('Title', validators=[DataRequired(), Length(max=255)])
     preacher = StringField('Preacher / Writer', validators=[DataRequired(), Length(max=255)])
@@ -235,7 +235,7 @@ class EbookForm(FlaskForm):
     title = StringField('Title', validators=[DataRequired(), Length(max=255)])
     author = StringField('Author', validators=[DataRequired(), Length(max=255)])
     # Choices are populated per-request in the route from the live
-    # EbookCategory table (app/admin.py::ebook_add / ebook_edit) — never
+    # EbookCategory table (app/admin.py::ebook_add / ebook_edit), never
     # hardcoded, so an admin-added category shows up immediately.
     category_id = SelectField('Category', coerce=int, choices=[], validators=[DataRequired(message='Choose a category.')])
     summary = TextAreaField('Summary', validators=[Optional()])

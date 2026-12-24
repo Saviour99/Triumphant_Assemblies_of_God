@@ -32,13 +32,13 @@
         {% if live_stream and live_stream.is_live and ((live_stream.platform == 'facebook' and live_stream.facebook_url) or (live_stream.platform != 'facebook' and live_stream.youtube_url)) %}
         <a class="hero-live" href="#livestream"><span class="dot" aria-hidden="true"></span> We're live now. Join the service</a>
         {% endif %}
-        <p class="hero-place">Triumphant Assemblies of God, Gbebu Rd, Accra</p>
+        <p class="hero-place">Triumphant Assemblies of God, Dansoman, Accra</p>
         <h1 class="hero-title" id="hero-title">
             <span class="hero-line">A place of triumph,</span>
             <span class="hero-line">love and purpose.</span>
         </h1>
         <p class="hero-subtitle">
-            Spirit-filled worship, prayer and the Word, on Gbebu Road.
+            Spirit-filled worship, prayer and the Word, in Dansoman.
             {% if church_info.sunday_service %}Our Sunday {{ church_info.sunday_service.name|lower }} runs {{ church_info.sunday_service.time_display }}. {% endif %}Come as you are.
         </p>
         <div class="hero-ctas">
@@ -70,9 +70,12 @@
         <div class="row align-items-center g-4 g-lg-5">
             <div class="col-lg-5 order-lg-2">
                 <figure class="pastor-figure">
-                    <img src="{{ url_for('static', filename='img/pastor_home.jpg') }}"
-                         alt="Rev. Rexford Peprah, Senior Pastor of Triumphant Assemblies of God"
-                         width="375" height="537" loading="lazy">
+                    <picture>
+                        <source srcset="{{ url_for('static', filename='img/pastor_home.webp') }}" type="image/webp">
+                        <img src="{{ url_for('static', filename='img/pastor_home.jpg') }}"
+                             alt="Rev. Rexford Peprah, Senior Pastor of Triumphant Assemblies of God"
+                             width="375" height="537" loading="lazy">
+                    </picture>
                     <figcaption>
                         <strong>Rev. Rexford Peprah</strong>
                         <span>Senior Pastor</span>
@@ -123,7 +126,7 @@
         </div>
 
         <article class="gathering-feature">
-            <img src="{{ url_for('static', filename='img/content/sunday-congregation.jpg') }}" alt="Women in the congregation singing during a Sunday service" loading="lazy">
+            <picture><source srcset="{{ url_for('static', filename='img/content/sunday-congregation.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/content/sunday-congregation.jpg') }}" alt="Women in the congregation singing during a Sunday service" loading="lazy"></picture>
             <div class="gathering-feature-body">
                 {% if church_info.sunday_service %}<p class="gathering-when">Every Sunday, {{ church_info.sunday_service.time_display }}</p>{% endif %}
                 <h3>Sunday Joint Service</h3>
@@ -134,14 +137,14 @@
 
         <div class="gathering-pair">
             <article class="gathering-card">
-                <img src="{{ url_for('static', filename='img/content/prayer-woman-hand-raised.jpg') }}" alt="A woman with her hand raised in prayer during a church meeting" loading="lazy">
+                <picture><source srcset="{{ url_for('static', filename='img/content/prayer-woman-hand-raised.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/content/prayer-woman-hand-raised.jpg') }}" alt="A woman with her hand raised in prayer during a church meeting" loading="lazy"></picture>
                 {% set _wed = church_info.services | selectattr('day', 'equalto', 'Wednesday') | first %}
                 {% if _wed %}<p class="gathering-when">Wednesdays, {{ _wed.time_display }}</p>{% endif %}
                 <h3>Midweek Prayer Meeting</h3>
                 <p>A time of intercession and spiritual renewal in the middle of the week.</p>
             </article>
             <article class="gathering-card">
-                <img src="{{ url_for('static', filename='img/content/youth-prayer.jpg') }}" alt="A young person with hands together in prayer" loading="lazy">
+                <picture><source srcset="{{ url_for('static', filename='img/content/youth-prayer.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/content/youth-prayer.jpg') }}" alt="A young person with hands together in prayer" loading="lazy"></picture>
                 {% set _thu = church_info.services | selectattr('day', 'equalto', 'Thursday') | first %}
                 {% if _thu %}<p class="gathering-when">Thursdays, {{ _thu.time_display }}</p>{% endif %}
                 <h3>Youth Meeting</h3>

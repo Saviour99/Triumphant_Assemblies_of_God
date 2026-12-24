@@ -28,7 +28,7 @@ csrf = CSRFProtect()
 
 
 def _rate_limit_key():
-    """Client IP for rate limiting — CF-Connecting-IP when CLOUDFLARE_PROXY
+    """Client IP for rate limiting: CF-Connecting-IP when CLOUDFLARE_PROXY
     is on (otherwise every visitor would share Cloudflare's edge IP)."""
     from app.security import client_ip
     try:
@@ -98,7 +98,7 @@ def create_app(config_name='development'):
             return None
         # Drop the session if the account was deactivated, or if its
         # password changed since this session logged in (the session
-        # carries a fingerprint of the password hash — see app/security.py).
+        # carries a fingerprint of the password hash, see app/security.py).
         if user is None or not user.is_active:
             return None
         from app.security import fingerprints_match
@@ -109,7 +109,7 @@ def create_app(config_name='development'):
     @login_manager.unauthorized_handler
     def unauthorized():
         from flask import request, redirect, url_for
-        if request.path.startswith('/admin'):
+        if request.path.startswith(app.config['ADMIN_URL_PREFIX']):
             return redirect(url_for('admin.login', next=request.path))
         return redirect(url_for('auth.login', next=request.path))
 
@@ -144,14 +144,14 @@ def create_app(config_name='development'):
     from app.auth import auth_bp
     app.register_blueprint(main_bp)
     app.register_blueprint(api_bp, url_prefix='/api')
-    app.register_blueprint(admin_bp)
+    app.register_blueprint(admin_bp, url_prefix=app.config['ADMIN_URL_PREFIX'])
     app.register_blueprint(auth_bp)
 
-    # `flask media compress [--dry-run] ...` — see app/media.py
+    # `flask media compress [--dry-run] ...`, see app/media.py
     from app.media import media_cli
     app.cli.add_command(media_cli)
 
-    # `flask sms send-birthdays` — see app/sms_notifications.py (meant to
+    # `flask sms send-birthdays`, see app/sms_notifications.py (meant to
     # be invoked once a day by an external cron job; nothing in the app
     # process itself triggers it).
     from app.sms_notifications import sms_cli
@@ -172,7 +172,7 @@ def create_app(config_name='development'):
         from flask import request
         from flask_login import current_user, logout_user
         import time
-        if not request.path.startswith('/admin'):
+        if not request.path.startswith(app.config['ADMIN_URL_PREFIX']):
             return
         from app.models import Admin
         if current_user.is_authenticated and isinstance(current_user, Admin):
@@ -180,7 +180,7 @@ def create_app(config_name='development'):
             last_seen = session.get('admin_last_seen')
             login_at = session.get('admin_login_at')
             if login_at is None:
-                # Session from before the absolute cap existed — start it now.
+                # Session from before the absolute cap existed: start it now.
                 login_at = session['admin_login_at'] = now
             idle_timeout = app.config['ADMIN_SESSION_LIFETIME'].total_seconds()
             absolute_timeout = app.config['ADMIN_ABSOLUTE_SESSION_LIFETIME'].total_seconds()
@@ -210,15 +210,16 @@ def create_app(config_name='development'):
 
     # Error handlers
     def _wants_json():
-        """True for /api/ callers and for anything under /admin/ (JSON
-        fetch() endpoints, and internal admin-only edge cases like a
-        Member account hitting an admin route — never worth a branded
+        """True for /api/ callers and for anything under the admin prefix
+        (JSON fetch() endpoints, and internal admin-only edge cases like a
+        Member account hitting an admin route, never worth a branded
         public page, and admin/base.html's sidebar assumes an Admin
         current_user it may not have at this point). Keeps the exact
         pre-existing behaviour there. Everything else is a public-site or
         member-facing browser hit, which gets the branded HTML page below
         instead of a raw JSON body."""
-        return _request.path.startswith('/api/') or _request.path.startswith('/admin/')
+        return (_request.path.startswith('/api/')
+                or _request.path.startswith(app.config['ADMIN_URL_PREFIX'] + '/'))
 
     def _error_page(code, heading, message):
         from flask import render_template
@@ -253,14 +254,14 @@ def create_app(config_name='development'):
     @app.errorhandler(413)
     def file_too_large_error(error):
         """Handle uploads exceeding MAX_CONTENT_LENGTH"""
-        from flask import request, flash, redirect
-        if request.path.startswith('/admin/gallery/'):
+        from flask import request, flash, redirect, url_for
+        if request.path.startswith(app.config['ADMIN_URL_PREFIX'] + '/gallery/'):
             # Admin gallery forms: back to the page with a readable message
             # instead of a bare JSON error (the body was never parsed).
             limit_mb = (app.config.get('MAX_CONTENT_LENGTH') or 0) // (1024 * 1024)
             flash(f'That upload was too large: one upload can carry about {limit_mb} MB in total. '
                   'Upload fewer photos at a time, or use a YouTube link for long videos.', 'danger')
-            target = '/admin/gallery/videos' if '/videos' in request.path else '/admin/gallery/photos'
+            target = url_for('admin.gallery_videos' if '/videos' in request.path else 'admin.gallery_photos')
             return redirect(target)
         if _wants_json():
             return {'error': 'File is too large'}, 413
@@ -285,7 +286,7 @@ def create_app(config_name='development'):
         except Exception:
             live_stream = None
 
-        # Live counts for the blog sidebar's Categories widget — computed
+        # Live counts for the blog sidebar's Categories widget, computed
         # once here instead of duplicated in every /blog/* route. Cached for
         # 60s: this runs on EVERY template render (admin pages included), so
         # uncached it was 4 extra COUNT queries per page view.
@@ -307,8 +308,9 @@ def create_app(config_name='development'):
         from app.security import site_base_url
         from app.site_settings import get_church_info
         from app.integrations import get_integration
+        from datetime import datetime, timezone
 
-        # Admin-editable site info (developer/pastor, /admin/site-settings),
+        # Admin-editable site info (developer-only, /admin/site-settings),
         # cached and invalidated on save; falls back to the shipped defaults
         # if the site_settings table is empty or unreadable.
         church_info = get_church_info()
@@ -320,9 +322,13 @@ def create_app(config_name='development'):
             'blog_category_counts': blog_category_counts,
             # Read at call time (dashboard > .env); see app/paystack_client.py.
             'paystack_public_key': get_integration('PAYSTACK_PUBLIC_KEY', ''),
-            # Absolute public base URL (no trailing slash) from SITE_URL —
+            # Absolute public base URL (no trailing slash) from SITE_URL;
             # use instead of request.url_root (Host-header controlled).
             'site_url': site_base_url(),
+            # Footer copyright year: server-rendered so it's correct even
+            # with JS disabled; main.js's footerYear code re-sets the same
+            # value client-side as a harmless no-op.
+            'current_year': datetime.now(timezone.utc).year,
         }
 
     # Google Maps links built from Site settings' maps_query (one builder for
@@ -337,6 +343,13 @@ def create_app(config_name='development'):
     # line = paragraph, "- " = bullet, **bold**) -- see app/ministries.py.
     from app.ministries import render_detail_content
     app.add_template_global(render_detail_content)
+
+    # WebP performance: lets a template add <source type="image/webp"> only
+    # when a sibling .webp file actually exists on disk (pre-generated for
+    # static images, or produced by a future admin upload) -- see
+    # app/utils.py::static_webp_variant.
+    from app.utils import static_webp_variant
+    app.add_template_global(static_webp_variant)
 
     @app.template_global()
     def youtube_embed_url(url):
@@ -371,7 +384,7 @@ def create_app(config_name='development'):
     def facebook_embed_url(url):
         """Turn a facebook.com URL into Facebook's keyless video-plugin embed
         URL (https://www.facebook.com/plugins/video.php?href=...). No app
-        ID, SDK script or API key needed — this is Facebook's public embed
+        ID, SDK script or API key needed: this is Facebook's public embed
         endpoint. Anything that isn't a facebook.com/fb.watch URL renders
         nothing."""
         from urllib.parse import urlparse, quote

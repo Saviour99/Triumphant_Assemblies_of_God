@@ -16,14 +16,14 @@
     <div class="auth-shell">
         <aside class="auth-aside">
             <div class="auth-aside-brand">
-                <img src="{{ url_for('static', filename='img/logo3.jpg') }}" alt="">
+                <picture><source srcset="{{ url_for('static', filename='img/logo3.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/logo3.jpg') }}" alt=""></picture>
                 <div class="auth-aside-name">Triumphant Assemblies of God<small>Church admin</small></div>
             </div>
             <blockquote class="auth-aside-quote">
                 Let all things be done decently and in order.
                 <cite>1 Corinthians 14:40</cite>
             </blockquote>
-            <p class="auth-aside-foot">Gbebu Rd, Accra. For church staff only.</p>
+            <p class="auth-aside-foot">{{ church_info.address }}. For church staff only.</p>
         </aside>
 
         <main class="auth-main">

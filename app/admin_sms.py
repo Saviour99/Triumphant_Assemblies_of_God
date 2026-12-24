@@ -5,7 +5,7 @@ app/sms_notifications.py::send_bulk_sms).
 
 Compose -> confirm -> send, the same two-step shape as the newsletter send
 flow (app/admin_newsletter.py), but far simpler: this feature has no
-draft/history model from the owner, just "write it, confirm, send" — so
+draft/history model from the owner, just "write it, confirm, send", so
 the composed message is held in the session between the compose and
 confirm steps and cleared once it's sent (or if the admin navigates away
 and starts over).
@@ -27,7 +27,7 @@ from app.utils import sanitize_text
 from app.vynfy_client import is_enabled as vynfy_is_enabled
 
 SESSION_KEY = 'pending_bulk_sms'
-# Generous, not a hard SMS limit — a single text segment is ~160 chars;
+# Generous, not a hard SMS limit: a single text segment is ~160 chars;
 # the compose page just shows a running count, it never blocks a longer
 # message (multi-segment SMS is fine, per the owner).
 BODY_MAX = 1000
@@ -39,7 +39,7 @@ class BulkSmsForm(FlaskForm):
 
 def _recipient_count():
     """How many active Members have a phone number that normalizes to a
-    usable number — the same check send_bulk_sms makes, shown up front on
+    usable number, the same check send_bulk_sms makes, shown up front on
     the compose/confirm pages so the admin knows who this will reach."""
     members = Member.query.filter(Member.is_active_member.is_(True)).all()
     return sum(1 for m in members if normalize_phone(m.phone))

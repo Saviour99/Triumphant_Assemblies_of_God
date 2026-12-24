@@ -104,7 +104,7 @@
               </div>
               <div class="col-md-6">
                 <label for="contactPhone" class="form-label-custom">Phone Number</label>
-                <input type="tel" class="form-control form-control-custom" id="contactPhone" name="phone" placeholder="+233 20 000 0000" autocomplete="tel" />
+                <input type="tel" class="form-control form-control-custom" id="contactPhone" name="phone" placeholder="+233 20 000 0000" required aria-required="true" autocomplete="tel" />
                 <span class="field-error" id="contactPhoneError"></span>
               </div>
               <div class="col-md-6">
@@ -227,7 +227,7 @@
           </div>
         </div>
         <div class="map-container">
-            <iframe title="Google map showing {{ church_info.address }}" src="{{ maps_embed_url(church_info.maps_query) }}" width="100%" height="500" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <iframe title="Google map showing {{ church_info.maps_query }}" src="{{ maps_embed_url(church_info.maps_query) }}" width="100%" height="500" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
         </div>
         <div class="text-center mt-4">
             {#- A real link (works without JS, never popup-blocked, opens the Maps

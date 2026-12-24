@@ -11,15 +11,15 @@ Jinja2==3.1.6
 Flask-Login==0.6.3
 itsdangerous==2.2.0
 
-# Database (PyMySQL is installed as a drop-in MySQLdb replacement — see
-# pymysql.install_as_MySQLdb() in app/__init__.py and init_db.py — so no
+# Database (PyMySQL is installed as a drop-in MySQLdb replacement; see
+# pymysql.install_as_MySQLdb() in app/__init__.py and init_db.py, so no
 # mysqlclient/C-extension dependency is needed)
 Flask-SQLAlchemy==3.1.1
 SQLAlchemy==2.1.8
 PyMySQL==1.2.3
 
 # Performance & Caching (Flask-Caching >= 2.1 needs CACHE_TYPE class names:
-# 'SimpleCache' / 'RedisCache' — see config.py)
+# 'SimpleCache' / 'RedisCache'; see config.py)
 Flask-Caching==2.5.1
 redis==5.0.0
 

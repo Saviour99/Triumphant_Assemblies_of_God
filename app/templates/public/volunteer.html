@@ -65,13 +65,14 @@
               </div>
               <div class="col-md-6">
                 <label for="volunteerPhone" class="form-label-custom">Phone Number</label>
-                <input type="tel" class="form-control form-control-custom" id="volunteerPhone" name="phone" placeholder="+233 20 000 0000" autocomplete="tel" />
+                <input type="tel" class="form-control form-control-custom" id="volunteerPhone" name="phone" placeholder="+233 20 000 0000" required aria-required="true" autocomplete="tel" />
                 <span class="field-error" id="volunteerPhoneError"></span>
               </div>
               <div class="col-md-6">
                 <label for="volunteerMinistry" class="form-label-custom">Which ministry?</label>
-                <select class="form-control form-control-custom" id="volunteerMinistry" name="ministry">
-                  <option value="other" selected>Other / not sure yet</option>
+                <select class="form-control form-control-custom" id="volunteerMinistry" name="ministry" required aria-required="true">
+                  <option value="" disabled selected>Select a ministry...</option>
+                  <option value="other">Other / not sure yet</option>
                   {% for ministry in ministries %}
                   <option value="{{ ministry.slug }}">{{ ministry.name }}</option>
                   {% endfor %}
@@ -80,11 +81,11 @@
               </div>
               <div class="col-12">
                 <label for="volunteerAvailability" class="form-label-custom">When are you available?</label>
-                <textarea class="form-control form-control-custom" id="volunteerAvailability" name="availability_note" rows="2" placeholder="e.g. Weekday evenings, Sunday mornings..." maxlength="500"></textarea>
+                <textarea class="form-control form-control-custom" id="volunteerAvailability" name="availability_note" rows="2" placeholder="e.g. Weekday evenings, Sunday mornings..." maxlength="500" required aria-required="true"></textarea>
                 <span class="field-error" id="volunteerAvailabilityError"></span>
               </div>
               <div class="col-12">
-                <label for="volunteerMessage" class="form-label-custom">Anything else you'd like us to know?</label>
+                <label for="volunteerMessage" class="form-label-custom">Anything else you'd like us to know? <span class="field-optional">optional</span></label>
                 <textarea class="form-control form-control-custom" id="volunteerMessage" name="message" rows="4" placeholder="Share a skill, past experience, or a question for the team..." maxlength="2000"></textarea>
                 <span class="field-error" id="volunteerMessageError"></span>
               </div>

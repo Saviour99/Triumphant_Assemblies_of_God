@@ -22,7 +22,7 @@
 .tm-admin-photo { width: 56px; }   /* 1:1 circle via .media-frame--circle (admin.css) */
 .tm-admin-photo:focus-visible { outline: 2px solid var(--royal-blue); outline-offset: 2px; }
 
-/* Initials fallback inside .tm-admin-photo — display is controlled by
+/* Initials fallback inside .tm-admin-photo: display is controlled by
    .media-frame.is-empty (admin.css), so don't set it here. */
 .tm-admin-mono {
     background: var(--royal-blue);

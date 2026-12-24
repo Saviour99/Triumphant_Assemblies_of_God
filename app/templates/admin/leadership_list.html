@@ -1,0 +1,70 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import empty_row, status_pill %}
+{% block title %}Leadership team - Admin{% endblock %}
+{% block page_title %}Leadership team{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_leadership.css') }}">{% endblock %}
+
+{% block page_intro %}The "Our leadership team" board on the About page: full profiles with a bio, tags and an optional scripture. Developer and pastor accounts only.{% endblock %}
+{% block page_actions %}
+    <a href="{{ url_for('admin.leadership_add') }}" class="btn btn-admin-gold"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add leader</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel panel-table">
+    <div class="table-wrap">
+        <table class="table-admin lead-admin-table">
+            <thead><tr><th scope="col">Leader</th><th scope="col">Order</th><th scope="col">Status</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                {% for member in members %}
+                <tr>
+                    <td>
+                        <div class="lead-admin-who">
+                            {% if member.photo_filename %}
+                                {% set photo = url_for('static', filename=member.photo_filename) %}
+                                <a href="{{ photo }}" target="_blank" rel="noopener" class="lead-admin-photo media-frame" title="Open the full photo">
+                                    <img class="media-frame__img" src="{{ photo }}" alt="Photo of {{ member.full_name }}" width="48" height="60" loading="lazy">
+                                    <span class="media-frame__fallback lead-admin-mono" aria-hidden="true">{{ member.initials }}</span>
+                                </a>
+                            {% else %}
+                                <span class="lead-admin-photo media-frame is-empty" aria-hidden="true"><span class="media-frame__fallback lead-admin-mono">{{ member.initials }}</span></span>
+                            {% endif %}
+                            <div>
+                                <span class="cell-primary">{{ member.full_name }}</span>
+                                <span class="cell-sub">{{ member.title }}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="nowrap">
+                        <div class="lead-admin-order">
+                            <span class="lead-admin-order-num" title="Display order">{{ member.display_order }}</span>
+                            <form action="{{ url_for('admin.leadership_move', member_id=member.id, direction='up') }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet" {% if loop.first %}disabled{% endif %}><i class="fa-solid fa-arrow-up" aria-hidden="true"></i><span class="visually-hidden">Move {{ member.full_name }} up</span></button>
+                            </form>
+                            <form action="{{ url_for('admin.leadership_move', member_id=member.id, direction='down') }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-quiet" {% if loop.last %}disabled{% endif %}><i class="fa-solid fa-arrow-down" aria-hidden="true"></i><span class="visually-hidden">Move {{ member.full_name }} down</span></button>
+                            </form>
+                        </div>
+                    </td>
+                    <td class="nowrap">
+                        {% if member.is_published %}{{ status_pill('active', 'On the website') }}{% else %}{{ status_pill('inactive', 'Hidden') }}{% endif %}
+                    </td>
+                    <td class="lead-admin-actions">
+                        <div class="row-actions">
+                            <a href="{{ url_for('admin.leadership_edit', member_id=member.id) }}" class="btn btn-sm btn-admin-quiet">Edit</a>
+                            <form action="{{ url_for('admin.leadership_delete', member_id=member.id) }}" method="POST" class="confirm-delete" data-confirm-message="Remove {{ member.full_name }} and their photo? This can't be undone.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-admin-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(4, 'fa-user-group', 'No leaders yet', 'Add one to show the leadership team on the About page.', url_for('admin.leadership_add'), 'Add leader') }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

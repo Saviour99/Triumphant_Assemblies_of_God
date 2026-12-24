@@ -11,7 +11,7 @@ function formatNumber(value, decimals) {
     });
 }
 
-// ============ OFF-CANVAS SIDEBAR (below 992px — see admin.css) ============
+// ============ OFF-CANVAS SIDEBAR (below 992px, see admin.css) ============
 const sidebar = document.getElementById('adminSidebar');
 const sidebarToggle = document.getElementById('sidebarToggle');
 const sidebarClose = document.getElementById('sidebarClose');
@@ -194,8 +194,8 @@ function lineDataset(label, values, stroke, wash, showPoints) {
 // server doesn't treat them as admin activity (idle timeout still applies).
 const BACKGROUND_POLL_HEADERS = { 'X-Background-Poll': '1' };
 
-// If the admin session expired, the poll is redirected to the login page —
-// reload so the admin sees the login screen instead of silent JSON errors.
+// If the admin session expired, the poll is redirected to the login page.
+// Reload so the admin sees the login screen instead of silent JSON errors.
 function handlePollResponse(res) {
     if (res.redirected || res.status === 401 || res.status === 403) {
         window.location.reload();
@@ -208,7 +208,7 @@ function handlePollResponse(res) {
 // canvas doesn't flash/reset every cycle.
 function loadChartData() {
     if (document.hidden) return;  // don't poll a background tab
-    fetch('/admin/api/chart-data', { headers: BACKGROUND_POLL_HEADERS, credentials: 'same-origin' })
+    fetch(document.body.dataset.chartUrl, { headers: BACKGROUND_POLL_HEADERS, credentials: 'same-origin' })
         .then(handlePollResponse)
         .then(data => {
             if (donationChartEl) {
@@ -266,7 +266,7 @@ if ((donationChartEl || memberChartEl) && window.Chart) {
 
 // ============ LIVE DASHBOARD ACTIVITY ============
 // Polls for new donations/registrations every few seconds so an admin
-// watching the dashboard sees them without a manual refresh — works no
+// watching the dashboard sees them without a manual refresh; works no
 // matter which path completed the donation (client-side verify or the
 // Paystack webhook), since it just reflects current DB state.
 // Row markup must match dashboard.html (.activity-item > .activity-main +
@@ -324,7 +324,7 @@ if ((donationChartEl || memberChartEl) && window.Chart) {
 
     function pollRecentActivity() {
         if (document.hidden) return;  // don't poll a background tab
-        fetch('/admin/api/recent-activity', { headers: BACKGROUND_POLL_HEADERS, credentials: 'same-origin' })
+        fetch(document.body.dataset.activityUrl, { headers: BACKGROUND_POLL_HEADERS, credentials: 'same-origin' })
             .then(handlePollResponse)
             .then(data => {
                 updateStat('total_members', data.total_members);

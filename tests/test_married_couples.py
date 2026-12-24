@@ -62,7 +62,7 @@ def _login(client, email):
 
 def _wedding_for(target, year=2000):
     """A wedding date sharing target's month/day (year is irrelevant to
-    the anniversary check) — dodges the Feb-29-on-a-non-leap-year crash."""
+    the anniversary check), dodging the Feb-29-on-a-non-leap-year crash."""
     try:
         return date(year, target.month, target.day)
     except ValueError:
@@ -119,7 +119,7 @@ def test_add_edit_delete_couple(client, perms_app, db):
     couple = MarriedCouple.query.filter_by(husband_name='Kwame Owusu').first()
     assert couple is not None
     # Stored E.164-normalised (app/site_settings.py::normalize_phone), same
-    # convention as Member/VolunteerApplication phone numbers — not the
+    # convention as Member/VolunteerApplication phone numbers, not the
     # raw '0244000010' the form posted.
     assert couple.husband_phone == '+233244000010'
     assert couple.wife_name == 'Abena Owusu'
@@ -241,6 +241,6 @@ def test_anniversary_command_sends_other_spouse_even_if_one_fails(app, db):
     assert mock_send.call_count == 2
 
     refreshed = db.session.get(MarriedCouple, couple.id)
-    # Marked as attempted today even though the husband's send failed —
+    # Marked as attempted today even though the husband's send failed:
     # best-effort, never retry-looped.
     assert refreshed.last_anniversary_sms_sent_date == today

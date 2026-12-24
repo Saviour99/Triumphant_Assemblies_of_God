@@ -10,7 +10,7 @@ Writing rules (shown to the admin on the compose page):
 
 Safety: every piece of user text is HTML-escaped with markupsafe.escape
 *before* any markup is added, and the only markup ever produced is the
-fixed set of tags below — so <script> etc. in the body comes out as
+fixed set of tags below, so <script> etc. in the body comes out as
 inert text, both in the admin preview and in the sent email.
 """
 
@@ -133,8 +133,8 @@ def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
     """Render the full email HTML.
 
     mode='broadcast' (what Resend receives for the real send): images use
-    absolute URLs built from SITE_URL — never from request.host, which a
-    client can spoof — and the unsubscribe link is Resend's per-recipient
+    absolute URLs built from SITE_URL, never from request.host, which a
+    client can spoof, and the unsubscribe link is Resend's per-recipient
     placeholder {{{RESEND_UNSUBSCRIBE_URL}}}.
 
     mode='test' (the "send a test to me" email): same as broadcast, but a
@@ -152,7 +152,7 @@ def render_email(subject, body_text, preview_text='', cta_label='', cta_url='',
 
     pdf_path is NewsletterCampaign.pdf_attachment_path (a static-relative
     path), or None. Resend's Broadcasts API has no attachments parameter
-    (unlike POST /emails) — a bulk send can't carry a real file — so when
+    (unlike POST /emails); a bulk send can't carry a real file, so when
     pdf_path is set, the template gets a pdf_url to render a plain
     "Download the attached PDF" link instead, built the same
     absolute/relative way as logo_url above. Left out entirely (pdf_url='')

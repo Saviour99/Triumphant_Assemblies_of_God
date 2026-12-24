@@ -3,7 +3,7 @@
 All files: 1600x900 (16:9) JPEG, progressive, metadata stripped, each <= 250 KB,
 plus a `.webp` twin of the same crop. All are stock photos from Unsplash under the
 [Unsplash License](https://unsplash.com/license) (free for commercial use, no
-attribution required — credit given here as courtesy). None of the existing
+attribution required; credit given here as courtesy). None of the existing
 photos in `app/static/img/` were reused (see note at the bottom). None duplicate
 the homepage hero video/poster (`app/static/img/hero-poster.jpg`, `app/static/video/hero.mp4`).
 
@@ -29,6 +29,11 @@ shows people shows Black people only.
 | prayer | `pages/prayer.jpg` | Women in gele headwraps praying with eyes closed and palms open in a church | https://unsplash.com/photos/vfmd4bVRvCs | Prince Kwembe | Unsplash License | yes. All Black women in African prints. Wall banners with text cropped out | main face upper-centre. `object-position: 50% 30%` |
 
 Short Unsplash URLs (`/photos/<id>`) redirect to the full photo page.
+
+The `.webp` twin of each file above is served via `_page_header.html`'s
+`<picture><source type="image/webp">` (see CLAUDE.md's Media compression
+section, "Static site images"); keep generating one alongside any future
+`.jpg` added here.
 
 ## Existing `app/static/img` photos, not reused
 

@@ -26,6 +26,7 @@ api_bp = Blueprint('api', __name__)
 
 from app.site_settings import get_church_info, normalize_phone  # noqa: E402
 from app.executives import get_published_executives  # noqa: E402
+from app.leadership import get_published_leadership_members  # noqa: E402
 from app.ministries import get_published_ministries, get_published_ministry_by_slug  # noqa: E402
 
 # Legacy static church data. The live values are admin-editable
@@ -34,7 +35,7 @@ from app.ministries import get_published_ministries, get_published_ministry_by_s
 # Kept for any old import of CHURCH_INFO; routes no longer render it.
 CHURCH_INFO = {
     'name': 'Triumphant Assemblies of God (TAG)',
-    'address': 'GPFH+9MW, Gbebu Rd, Accra, Ghana',
+    'address': 'Dansoman, Accra, Ghana',
     'digital_address': 'GA-570-0529',
     'email': 'triumphantag@gmail.com',
     'phone': '0501116130',
@@ -44,37 +45,10 @@ CHURCH_INFO = {
     ]
 }
 
-LEADERSHIP = [
-    {
-        'name': 'Rev. Rexford Peprah',
-        'title': 'Senior Pastor',
-        'bio': 'Rev. Rexford Peprah is a seasoned minister of the Gospel, dynamic leader, author, conference speaker, and church administrator with a passion for spiritual growth, leadership development, and transformational ministry. He holds a Master of Arts in Biblical Studies from Global University, USA, and an MBA in Finance from the University of Ghana, Legon.',
-        'image': 'pastor.jpg'
-    },
-    {
-        'name': 'Deacon James Larry Gordor',
-        'title': 'Deacon of Hospitality & Church Secretary',
-        'bio': 'Deacon James Larry Gordor is a dedicated servant of God and faithful leader at TAG, where he supports the smooth administration of the church and helps create a welcoming, orderly, and hospitable environment for members, visitors, and guests.',
-        'image': 'deacon1.jpg'
-    },
-    {
-        'name': 'Deacon Daniel Baah-Agyare',
-        'title': 'Youth Ministry Liaison',
-        'bio': 'Deacon Daniel Baah-Agyare is devoted to serving the church with humility, faithfulness, and dedication, supporting both the spiritual and administrative life of the ministry. He works closely with church leaders to promote unity and represent the interests of the youth ministry.',
-        'image': 'deacon2.jpg'
-    },
-    {
-        'name': 'Mrs. Evelyn Gbagbo',
-        'title': 'Deaconess & Women\'s Ministry Liaison',
-        'bio': 'Mrs. Evelyn Gbagbo is a devoted servant of God, committed church leader, and faithful member of the TAG Church Board. She plays a key role in facilitating, organizing, and administering the Children\'s Ministry and serves as the Church Treasurer.',
-        'image': 'deaconess.jpg'
-    }
-]
-
 # ============ MAIN ROUTES ============
 
 # Sermons have no per-sermon thumbnail (video/audio sermon forms only take
-# a title/preacher/date/message, never an image) — the "Recent messages"
+# a title/preacher/date/message, never an image), so the "Recent messages"
 # band on the home page keeps the three decorative sermon photos it always
 # had, cycling them across whichever sermons are actually most recent.
 RECENT_SERMON_IMAGES = [
@@ -163,7 +137,7 @@ def about():
                          mission=mission, 
                          purpose=purpose,
                          core_values=core_values,
-                         leadership=LEADERSHIP,
+                         leadership_members=get_published_leadership_members(),
                          executives=get_published_executives(),
                          church_info=get_church_info())
 
@@ -284,7 +258,7 @@ def blog():
 
 @main_bp.route('/blog/devotionals')
 def blog_devotionals():
-    """Full devotion archive — every devotion ever posted, paginated."""
+    """Full devotion archive: every devotion ever posted, paginated."""
     page = request.args.get('page', 1, type=int)
     pagination = Devotion.query.order_by(Devotion.devotion_date.desc()).paginate(
         page=page, per_page=5, error_out=False
@@ -521,10 +495,10 @@ def terms():
 # training data, not the assistant-browsing bots that fetch a page a human
 # asked them to). Blocked outright, separately from the general "allow
 # search engines" group below. This only stops well-behaved bots that
-# honor robots.txt — it is not real enforcement; a bot that ignores this
-# file needs blocking at the edge (e.g. Cloudflare's Bot Management /
+# honor robots.txt; it is not real enforcement, since a bot that ignores
+# this file needs blocking at the edge (e.g. Cloudflare's Bot Management /
 # "AI Scrapers and Crawlers" toggle, once the domain is actually proxied
-# through Cloudflare — see CLAUDE.md).
+# through Cloudflare, see CLAUDE.md).
 AI_CRAWLER_USER_AGENTS = [
     "GPTBot", "ChatGPT-User", "CCBot", "Google-Extended", "anthropic-ai",
     "ClaudeBot", "Claude-Web", "PerplexityBot", "Bytespider", "Diffbot",
@@ -536,7 +510,7 @@ AI_CRAWLER_USER_AGENTS = [
 @main_bp.route('/favicon.ico')
 def favicon_ico():
     """Browsers/crawlers probe /favicon.ico at the root regardless of the
-    <link rel="icon"> tag in <head> — redirect to the real static file
+    <link rel="icon"> tag in <head>; redirect to the real static file
     instead of letting that 404."""
     return redirect(url_for('static', filename='favicon.ico'), code=301)
 
@@ -549,7 +523,7 @@ def robots_txt():
     lines = [
         "User-agent: *",
         "Allow: /",
-        "Disallow: /admin/",
+        f"Disallow: {current_app.config['ADMIN_URL_PREFIX']}/",
         "Disallow: /members/",
         "Disallow: /blog/search",
         "",
@@ -564,7 +538,7 @@ def robots_txt():
 @cache.cached(timeout=3600)
 def sitemap_xml():
     """Dynamically generated. Absolute URLs come from SITE_URL (falls back
-    to the request root only in development), never the Host header — this
+    to the request root only in development), never the Host header: this
     response is cached, so a forged Host would otherwise poison it."""
     base = site_base_url()
     latest_devotion = Devotion.query.order_by(Devotion.devotion_date.desc()).first()
@@ -616,7 +590,7 @@ def _ics_escape(text):
 def _ics_dt(dt):
     """Format a naive DB datetime as a UTC floating-point VALUE for
     RFC 5545 (DTSTART/DTEND/DTSTAMP). Accra (Africa/Accra) is UTC+0
-    year-round, so these naive values are already UTC — no conversion
+    year-round, so these naive values are already UTC; no conversion
     needed, unlike most timezones."""
     return dt.strftime('%Y%m%dT%H%M%SZ')
 
@@ -658,7 +632,7 @@ def _ics_calendar(vevent_blocks):
 
 @main_bp.route('/events/<int:event_id>.ics')
 def event_ics(event_id):
-    """Single-event calendar download ("Add to calendar" on /events) —
+    """Single-event calendar download ("Add to calendar" on /events);
     works with Apple Calendar, Google Calendar, Outlook, etc."""
     from app.models import Event
     event = Event.query.filter_by(id=event_id, is_published=True).first_or_404()
@@ -674,7 +648,7 @@ def event_ics(event_id):
 @main_bp.route('/events.ics')
 @cache.cached(timeout=900)
 def events_ics():
-    """Subscribable combined feed of every published upcoming event — add
+    """Subscribable combined feed of every published upcoming event; add
     this URL in Google Calendar / Apple Calendar as an external calendar
     subscription to keep it in sync automatically."""
     from app.models import Event
@@ -689,7 +663,7 @@ def events_ics():
 @cache.cached(timeout=900)
 def sermons_rss():
     """RSS 2.0 feed of the most recent sermons (video + audio combined),
-    newest first — lets anyone follow new sermons in a feed reader/podcast
+    newest first, lets anyone follow new sermons in a feed reader/podcast
     app instead of checking /sermons manually."""
     base = site_base_url()
     videos = VideoSermon.query.order_by(VideoSermon.sermon_date.desc()).limit(20).all()
@@ -756,7 +730,7 @@ def prayer_request():
 
         # Best-effort alert to MAIL_NOTIFY_TO (no-op if unset; sent in the
         # background, never raises). Privacy: no name, contact details,
-        # topic or prayer text in the email — only a link to the dashboard.
+        # topic or prayer text in the email, only a link to the dashboard.
         notify_church(
             'New prayer request', 'New prayer request',
             [('Received', datetime.now(timezone.utc).strftime('%d %b %Y, %H:%M UTC'))],
@@ -784,10 +758,10 @@ def contact_form():
 
         name = sanitize_input(data.get('name', ''), single_line=True, max_length=255)
         email = sanitize_input(data.get('email', ''), single_line=True, max_length=255)
-        # Phone is optional, but a non-empty value has to actually look like
-        # one — stored in E.164 ('+233501116130', fits VARCHAR(20)), same
-        # normalizer used to send SMS (app/forms.py::phone_number_validator),
-        # so a number that fails here could never be texted anyway.
+        # Phone is required on this form, stored in E.164 ('+233501116130',
+        # fits VARCHAR(20)), same normalizer used to send SMS
+        # (app/forms.py::phone_number_validator), so a number that fails
+        # here could never be texted anyway.
         phone_raw = sanitize_input(data.get('phone', ''), single_line=True, max_length=40)
         phone = normalize_phone(phone_raw) if phone_raw else None
         subject = sanitize_input(data.get('subject', ''), single_line=True, max_length=255)
@@ -800,7 +774,11 @@ def contact_form():
             return jsonify({'success': False, 'message': 'Please enter a valid, deliverable email address',
                             'field': 'email'}), 400
 
-        if phone_raw and not phone:
+        if not phone_raw:
+            return jsonify({'success': False, 'message': 'Phone number is required.',
+                            'field': 'phone'}), 400
+
+        if not phone:
             return jsonify({'success': False,
                             'message': 'Enter a valid phone number, e.g. 050 111 6130 or +233 50 111 6130.',
                             'field': 'phone'}), 400
@@ -833,9 +811,11 @@ def contact_form():
 @limiter.limit('3 per minute;15 per hour')
 def volunteer_form():
     """Handle /volunteer form submissions. Same validation shape as
-    contact_form above: name + email required, email format-checked,
-    phone normalised to E.164 when possible. 'ministry' is a published
-    Ministry's slug or 'other' ("Other / not sure yet", stored as NULL)."""
+    contact_form above: name, email, phone and availability are required
+    (only 'message', "anything else you'd like us to know", is genuinely
+    optional free text), email format-checked, phone normalised to E.164.
+    'ministry' is a published Ministry's slug or 'other' ("Other / not sure
+    yet", stored as NULL)."""
     try:
         data = request.get_json(silent=True) or {}
 
@@ -851,14 +831,28 @@ def volunteer_form():
             return jsonify({'success': False, 'message': 'Name and email are required'}), 400
 
         if not validate_email(email):
-            return jsonify({'success': False, 'message': 'Please enter a valid, deliverable email address'}), 400
+            return jsonify({'success': False, 'message': 'Please enter a valid, deliverable email address',
+                            'field': 'email'}), 400
 
-        if phone_raw and not phone:
+        if not phone_raw:
+            return jsonify({'success': False, 'message': 'Phone number is required.',
+                            'field': 'phone'}), 400
+
+        if not phone:
             return jsonify({'success': False,
-                            'message': 'Enter a valid phone number, e.g. 050 111 6130 or +233 50 111 6130.'}), 400
+                            'message': 'Enter a valid phone number, e.g. 050 111 6130 or +233 50 111 6130.',
+                            'field': 'phone'}), 400
+
+        if not ministry_slug:
+            return jsonify({'success': False, 'message': 'Please choose a ministry.',
+                            'field': 'ministry'}), 400
+
+        if not availability_note:
+            return jsonify({'success': False, 'message': "Let us know when you're available.",
+                            'field': 'availability_note'}), 400
 
         ministry_id = None
-        if ministry_slug and ministry_slug != 'other':
+        if ministry_slug != 'other':
             ministry = Ministry.query.filter_by(slug=ministry_slug, is_published=True).first()
             ministry_id = ministry.id if ministry else None
 
@@ -981,7 +975,7 @@ def giving_init():
         return jsonify({
             'success': True,
             'reference': reference,
-            # The stored (quantized) amount — what Paystack must charge.
+            # The stored (quantized) amount: what Paystack must charge.
             'amount': float(donation.amount),
             'email': donor_email,
             'public_key': public_key
@@ -1045,7 +1039,7 @@ def _notify_donation_completed(donation_id):
             cta_label='View giving', cta_url=external_url('admin.giving_list'),
             category='donation_completed',
         )
-    except Exception as e:  # noqa: BLE001 — must never break the payment flow
+    except Exception as e:  # noqa: BLE001 (must never break the payment flow)
         current_app.logger.error(f'donation alert failed: {type(e).__name__}')
         return None
 
@@ -1057,7 +1051,7 @@ def paystack_verify():
     Step 2 of the client-side flow: verify the transaction server-side
     against Paystack's API before ever marking a donation completed. The
     browser's callback is never trusted on its own. This is a best-effort
-    path — if the browser never calls this (closed tab, dropped network),
+    path: if the browser never calls this (closed tab, dropped network),
     /api/paystack/webhook is the authoritative fallback that reconciles it.
     """
     reference = sanitize_input((request.get_json(silent=True) or {}).get('reference', ''), single_line=True)
@@ -1090,13 +1084,13 @@ def paystack_verify():
         return jsonify({'success': True, 'message': 'Payment verified'}), 200
 
     if payload.get('status') and charge_status in PAYSTACK_FINAL_FAILURE_STATUSES:
-        # Definitive failure from Paystack. Only downgrade from 'pending' —
+        # Definitive failure from Paystack. Only downgrade from 'pending':
         # never stomp a 'completed' a concurrent webhook may have just set.
         _set_donation_status_once(donation.id, 'failed')
         return jsonify({'success': False, 'message': 'Payment was not successful'}), 400
 
     if payload.get('status') and charge_status == 'success':
-        # Paid, but not the amount/currency we asked for — don't complete,
+        # Paid, but not the amount/currency we asked for: don't complete,
         # leave pending for manual review rather than marking failed.
         current_app.logger.warning(
             f'paystack_verify: reference={reference!r} amount/currency mismatch '
@@ -1162,11 +1156,11 @@ def _handle_ebook_purchase_webhook(reference, data):
 @limiter.exempt
 def paystack_webhook():
     """
-    Server-to-server webhook — the authoritative source of truth for
+    Server-to-server webhook: the authoritative source of truth for
     payment status, independent of whether the payer's browser ever calls
     the client-triggered verify endpoint. Paystack requires a fast 200
     response and retries on failure/timeout, so this stays deliberately
-    lightweight. Shared by both Giving donations and e-book purchases —
+    lightweight. Shared by both Giving donations and e-book purchases,
     routed by the reference's prefix (EBOOK_PURCHASE_REFERENCE_PREFIX,
     'EBK-', vs. Giving's plain uuid4 hex) to the right guarded-update
     helper for whichever table it belongs to.
@@ -1174,7 +1168,7 @@ def paystack_webhook():
     Trust model: there's no session/CSRF token on a server-to-server call,
     so the X-Paystack-Signature header (HMAC-SHA512 of the raw body, keyed
     with the secret key) is what proves this request actually came from
-    Paystack — verified before any of the payload is trusted.
+    Paystack, verified before any of the payload is trusted.
     """
     # Current secret key (dashboard > .env) at call time, so a key rotated
     # in /admin/integrations signs/validates the very next webhook.
@@ -1200,7 +1194,7 @@ def paystack_webhook():
     current_app.logger.info(f'paystack_webhook: received {event_type!r} for reference={reference!r}')
 
     if event_type != 'charge.success' or not reference:
-        # Not an event this app acts on (or malformed) — 200 so Paystack
+        # Not an event this app acts on (or malformed); 200 so Paystack
         # doesn't keep retrying something we're intentionally ignoring.
         return jsonify({'success': True}), 200
 
@@ -1224,7 +1218,7 @@ def _expected_kobo_ebook(purchase):
 
 def _set_ebook_purchase_status_once(purchase_id, new_status, from_statuses=('pending',)):
     """Same single-conditional-UPDATE pattern as _set_donation_status_once
-    (see its docstring) — lets the client-triggered verify call and the
+    (see its docstring): lets the client-triggered verify call and the
     webhook race or retry each other without ever double-processing or
     downgrading a completed purchase back to 'failed'."""
     updated_rows = EbookPurchase.query.filter(
@@ -1236,7 +1230,7 @@ def _set_ebook_purchase_status_once(purchase_id, new_status, from_statuses=('pen
 
 def _ebook_download_url(purchase):
     """The buyer's unguessable Paystack reference doubles as their
-    download capability token — the same pattern main.giving_thank_you
+    download capability token, the same pattern main.giving_thank_you
     uses to let an anonymous donor reach their receipt page, applied here
     to a download link instead of a page."""
     return url_for('main.ebook_download', ebook_id=purchase.ebook_id, reference=purchase.paystack_reference)
@@ -1245,7 +1239,7 @@ def _ebook_download_url(purchase):
 @api_bp.route('/ebooks/<int:ebook_id>/purchase/init', methods=['POST'])
 @limiter.limit('5 per minute;20 per hour')
 def ebook_purchase_init(ebook_id):
-    """Step 1 of the e-book Paystack flow — mirrors /api/giving/init
+    """Step 1 of the e-book Paystack flow, mirrors /api/giving/init
     almost exactly: create a pending EbookPurchase server-side (never
     trusting a client-supplied amount) and hand back a reference for the
     browser to open the Paystack popup with."""
@@ -1303,7 +1297,7 @@ def ebook_purchase_init(ebook_id):
 @api_bp.route('/ebooks/purchase/verify', methods=['POST'])
 @limiter.limit('10 per minute;60 per hour')
 def ebook_purchase_verify():
-    """Step 2 — mirrors /api/paystack/verify: verify the transaction
+    """Step 2, mirrors /api/paystack/verify: verify the transaction
     server-side against Paystack's API before ever granting access. Only a
     best-effort path; /api/paystack/webhook is the authoritative fallback."""
     reference = sanitize_input((request.get_json(silent=True) or {}).get('reference', ''), single_line=True)
@@ -1351,7 +1345,7 @@ def ebook_purchase_verify():
 def _serve_ebook_file(ebook):
     """Streams the PDF through this route rather than redirecting to its
     static/ URL, so a gated (paid) download never reveals the real,
-    uuid-named storage path to the browser — only this capability URL."""
+    uuid-named storage path to the browser: only this capability URL."""
     import os
     from flask import send_from_directory, abort
     if not ebook.file_path:
@@ -1374,7 +1368,7 @@ def ebook_download(ebook_id):
     """Gated e-book download. Free books: always servable. Paid books:
     only for a logged-in Member with a completed purchase for this exact
     book, or a guest holding a completed purchase's own Paystack reference
-    (unguessable uuid4 hex — the same "possession of the reference proves
+    (unguessable uuid4 hex, the same "possession of the reference proves
     you're the payer" trust model main.giving_thank_you already uses)."""
     from flask import abort
     ebook = Ebook.query.get_or_404(ebook_id)

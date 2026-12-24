@@ -2,7 +2,7 @@
 SQLAlchemy models.
 
 Column-for-column mirror of the tables created/altered in init_db.py.
-init_db.py is the canonical schema bootstrap script (additive only —
+init_db.py is the canonical schema bootstrap script (additive only, with
 no DROP/TRUNCATE, ever). Keep this file and init_db.py in sync by hand.
 """
 
@@ -71,7 +71,7 @@ class Admin(db.Model):
     # developer/pastor always get everything; a legacy 'admin' row with NULL
     # keeps the full access it had before permissions existed.
     permissions = db.Column(db.Text, nullable=True)
-    # Soft deactivation — admins with login logs are never hard-deleted.
+    # Soft deactivation: admins with login logs are never hard-deleted.
     is_active_account = db.Column('is_active', db.Boolean, nullable=False, default=True)
 
     login_logs = db.relationship('AdminLoginLog', backref='admin', lazy='dynamic')
@@ -138,7 +138,7 @@ class Admin(db.Model):
 
 
 class AdminLoginLog(db.Model):
-    """One row per successful admin/developer login — an audit trail,
+    """One row per successful admin/developer login: an audit trail,
     distinct from Admin.last_login_at which only tracks the most recent."""
     __tablename__ = 'admin_login_logs'
 
@@ -185,7 +185,7 @@ class Member(db.Model):
     # Nullable only so the additive ALTER works on existing rows. Never
     # editable, never reused.
     member_code = db.Column(db.String(12), unique=True, nullable=True)
-    # Optional — collected at registration or added later from the profile
+    # Optional: collected at registration or added later from the profile
     # page. Used only for the birthday SMS (app/sms_notifications.py).
     date_of_birth = db.Column(db.Date, nullable=True)
     # Guards against sending the birthday SMS twice on the same day if
@@ -193,7 +193,7 @@ class Member(db.Model):
     # app/sms_notifications.py::send_birthday_sms).
     last_birthday_sms_sent_date = db.Column(db.Date, nullable=True)
     # Which ministry this member said they'd like to join at registration
-    # (optional, single choice) — ON DELETE SET NULL so removing a ministry
+    # (optional, single choice); ON DELETE SET NULL so removing a ministry
     # never fails or orphans a member row.
     ministry_id = db.Column(db.Integer, db.ForeignKey('ministries.id', ondelete='SET NULL'), nullable=True)
 
@@ -241,7 +241,7 @@ class MarriedCouple(db.Model):
     you the couples at any time") so each gets an automatic wedding-
     anniversary SMS (app/sms_notifications.py, `flask sms
     send-anniversaries`, same shape as the Member birthday SMS). Not
-    linked to Member — a couple may include people who aren't website
+    linked to Member, since a couple may include people who aren't website
     members at all. Single-row hard delete is fine (app/admin_married_
     couples.py): nothing else references a MarriedCouple."""
     __tablename__ = 'married_couples'
@@ -302,9 +302,9 @@ class EbookCategory(db.Model):
     """Admin-managed categories for the e-book reading list (owner request:
     "let the admin add more categories"). Seeded once, additively, by
     migrate_ebook_categories.py (app/ebook_categories.py::migrate_legacy_categories)
-    with 'Worship' and 'Leadership' — carried over from the old fixed
+    with 'Worship' and 'Leadership', carried over from the old fixed
     Ebook.category strings so every pre-existing row keeps resolving to a
-    real category — plus 'Books', added because the owner asked for it by
+    real category, plus 'Books', added because the owner asked for it by
     name. Admins can add more from Admin > E-books > Manage categories.
     Hard-deleted one row at a time (see app/admin_ebook_categories.py);
     deleting a category used by an ebook leaves that ebook's category_id
@@ -322,12 +322,12 @@ class EbookCategory(db.Model):
 
 class Ebook(db.Model):
     """Worship/Leadership/Books (and any admin-added category) reading-list
-    entries. file_path is nullable — the download button only appears once
+    entries. file_path is nullable: the download button only appears once
     an admin has actually uploaded a file they have the rights to
     distribute (see CLAUDE.md / no fabricated copyrighted downloads).
 
     `category` (the old fixed 'worship'/'leadership' string) is deprecated
-    and no longer written to — kept only because CLAUDE.md forbids DROP —
+    and no longer written to, kept only because CLAUDE.md forbids DROP,
     superseded by `category_id` (EbookCategory, admin-managed). is_free
     defaults True so every pre-existing row keeps behaving exactly as
     before until an admin explicitly unchecks it and sets a price.
@@ -354,7 +354,7 @@ class Ebook(db.Model):
 class EbookPurchase(db.Model):
     """One row per Paystack-paid e-book purchase/download grant. Guest
     purchases (member_id NULL) are matched by email + the unguessable
-    Paystack reference itself acting as a capability token — exactly the
+    Paystack reference itself acting as a capability token, exactly the
     same pattern main.giving_thank_you uses to let an anonymous donor back
     onto their receipt page, just applied to a download link instead.
     status: pending|completed|failed, only ever advanced through
@@ -416,7 +416,7 @@ class Event(db.Model):
 
     The table predates this model: `event_date` and `image_url` are the
     original columns, kept (never dropped). `start_at` is the real date
-    field — init_db.py backfills it from event_date, and the app writes
+    field: init_db.py backfills it from event_date, and the app writes
     event_date = start_at on every save because the legacy column is
     NOT NULL. A row whose start_at is still NULL is hidden everywhere."""
     __tablename__ = 'events'
@@ -431,7 +431,7 @@ class Event(db.Model):
     is_published = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    # Legacy columns (original schema) — optional in the model.
+    # Legacy columns (original schema), optional in the model.
     event_date = db.Column(db.DateTime, nullable=True)
     image_url = db.Column(db.String(500), nullable=True)
 
@@ -476,6 +476,50 @@ class ChurchExecutive(db.Model):
         return (parts[0][0] + parts[-1][0]).upper()
 
 
+class LeadershipMember(db.Model):
+    """Hand-curated "Our leadership team" board on the About page, shown in
+    alternating left/right cards. Separate from ChurchExecutive (photo +
+    name + role only): this carries a full profile (role pill, title,
+    short tags, rich bio, optional scripture, optional contact email) and
+    is restricted to developer + pastor only (see app/admin_leadership.py's
+    LEADERSHIP_ROLES; never a grantable 'admin' section).
+    photo_filename is relative to static/, e.g. uploads/leadership/<uuid>.jpg;
+    NULL shows an initials monogram, same as ChurchExecutive. tags is one
+    short tag per line. bio / scripture_text use the same lightweight
+    **bold** markup as Ministry.detail_content
+    (app/ministries.py::render_detail_content)."""
+    __tablename__ = 'leadership_members'
+
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(255), nullable=False)
+    role_pill = db.Column(db.String(255), nullable=False)
+    title = db.Column(db.String(255), nullable=False)
+    tags = db.Column(db.Text, nullable=True)
+    bio = db.Column(db.Text, nullable=False)
+    scripture_text = db.Column(db.Text, nullable=True)
+    scripture_citation = db.Column(db.String(255), nullable=True)
+    contact_email = db.Column(db.String(255), nullable=True)
+    photo_filename = db.Column(db.String(500), nullable=True)
+    display_order = db.Column(db.Integer, nullable=False, default=0)
+    is_published = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def tag_list(self):
+        return [t.strip() for t in (self.tags or '').split('\n') if t.strip()]
+
+    @property
+    def initials(self):
+        """One or two letters for the no-photo monogram."""
+        parts = [p for p in (self.full_name or '').split() if p[:1].isalpha()]
+        if not parts:
+            return '?'
+        if len(parts) == 1:
+            return parts[0][0].upper()
+        return (parts[0][0] + parts[-1][0]).upper()
+
+
 class Ministry(db.Model):
     """Church ministries shown on the public /ministries page (admin CRUD
     under the 'ministries' permission, app/admin_ministries.py). Each
@@ -483,7 +527,7 @@ class Ministry(db.Model):
     /ministries/<slug>. Only is_published rows are public, ordered by
     display_order then id. slug is unique and URL-safe, auto-generated
     from name when left blank (app/ministries.py::unique_slug). Hard
-    deleted one row at a time — VolunteerApplication.ministry_id is the one
+    deleted one row at a time: VolunteerApplication.ministry_id is the one
     foreign key pointing at a Ministry, and it's ON DELETE SET NULL, so
     deleting a ministry never fails or orphans an admin-visible row; soft
     delete still isn't needed here."""
@@ -510,11 +554,11 @@ class VolunteerApplication(db.Model):
     """Public /volunteer form submissions ("I'd like to serve" signups),
     optionally tied to one Ministry the applicant picked from the
     published list (app/ministries.py::get_published_ministries()).
-    ministry_id is NULL for the "Other / not sure yet" option — never a
+    ministry_id is NULL for the "Other / not sure yet" option, never a
     sentinel row. Admin triage lives under the 'volunteer_applications'
     permission (app/admin_volunteers.py): status moves new -> contacted ->
     archived (or back), never a full edit of the applicant's own data.
-    Hard deleted one row at a time — nothing references a
+    Hard deleted one row at a time: nothing references a
     VolunteerApplication by foreign key."""
     __tablename__ = 'volunteer_applications'
 
@@ -571,7 +615,7 @@ class SiteSettingsLog(db.Model):
 
 class IntegrationSetting(db.Model):
     """Developer-editable integration credentials (Resend API key, mail
-    addresses...). Every value is Fernet-encrypted — read via
+    addresses...). Every value is Fernet-encrypted, read via
     app/integrations.py::get_integration(), never directly."""
     __tablename__ = 'integration_settings'
 
@@ -607,7 +651,7 @@ class PrayerRequest(db.Model):
     message = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     # Admin triage: "prayed for / followed up" marker. Previously this
-    # inbox had no workflow state at all — rows just accumulated forever.
+    # inbox had no workflow state at all, so rows just accumulated forever.
     is_handled = db.Column(db.Boolean, nullable=False, default=False)
 
 
@@ -635,7 +679,7 @@ class NewsletterSubscriber(db.Model):
 
 class NewsletterCampaign(db.Model):
     """A newsletter written in the admin and sent as a Resend Broadcast
-    (app/admin_newsletter.py). status: draft | sending | sent | failed —
+    (app/admin_newsletter.py). status: draft | sending | sent | failed,
     only ever advanced with a conditional UPDATE so a double-click can't
     send twice."""
     __tablename__ = 'newsletter_campaigns'
@@ -658,7 +702,7 @@ class NewsletterCampaign(db.Model):
     sending_started_at = db.Column(db.DateTime, nullable=True)       # for the stuck-send reset
     # Optional PDF attached by the admin (app/admin_newsletter.py). Resend's
     # Broadcasts API has no attachments parameter (unlike POST /emails), so
-    # the file is never emailed as an attachment — it's stored under
+    # the file is never emailed as an attachment: it's stored under
     # app/static/uploads/newsletter/ (same convention as Ebook.file_path)
     # and the rendered email links to it instead.
     pdf_attachment_path = db.Column(db.String(500), nullable=True)
@@ -724,7 +768,7 @@ class GalleryVideo(db.Model):
     uploaded_by = db.relationship('Admin')
 
 
-# Secondary indexes for list/dashboard sorting and filtering — created
+# Secondary indexes for list/dashboard sorting and filtering, created
 # additively by init_db.py (PERFORMANCE_INDEXES); keep names in sync.
 db.Index('ix_giving_status_created_at', Giving.status, Giving.created_at)
 db.Index('ix_members_created_at', Member.created_at)

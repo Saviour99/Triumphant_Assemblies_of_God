@@ -101,7 +101,7 @@ def test_webhook_ignores_unknown_reference_without_error(app, client, db):
 def test_duplicate_webhook_delivery_is_idempotent(app, client, db):
     """The same event delivered twice (Paystack's documented retry
     behavior, or a manual resend) must not error and must not change
-    anything the second time — proves _set_donation_status_once's
+    anything the second time; proves _set_donation_status_once's
     conditional UPDATE actually guards re-processing."""
     donation = _make_pending_donation(db)
     body = _webhook_payload(donation.paystack_reference, donation.amount)

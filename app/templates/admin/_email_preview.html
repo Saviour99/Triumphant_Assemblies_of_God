@@ -22,7 +22,7 @@
     </div>
 
     <div class="nl-inbox">
-        <span class="nl-inbox-avatar" aria-hidden="true"><img src="{{ url_for('static', filename='img/logo2.png') }}" alt="" width="36" height="36"></span>
+        <span class="nl-inbox-avatar" aria-hidden="true"><picture><source srcset="{{ url_for('static', filename='img/logo2.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/logo2.png') }}" alt="" width="36" height="36"></picture></span>
         <div class="nl-inbox-meta">
             <p class="nl-inbox-from">
                 <strong>{{ nl_sender_name }}</strong>

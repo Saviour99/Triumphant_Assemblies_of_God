@@ -91,7 +91,7 @@
     <nav class="navbar navbar-expand-xl navbar-dark sticky-top" id="navbar" aria-label="Main">
         <div class="container-fluid px-4">
             <a class="navbar-brand" href="{{ url_for('main.index') }}" aria-label="Triumphant Assemblies of God, home">
-                <div class="brand-icon"><img src="{{ url_for('static', filename='img/logo3.jpg') }}" width="50" height="50" alt=""></div>
+                <div class="brand-icon"><picture><source srcset="{{ url_for('static', filename='img/logo3.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/logo3.jpg') }}" width="50" height="50" alt=""></picture></div>
                 <div class="brand-text">
                     <strong>Triumphant</strong>
                     <small>Assemblies of God</small>
@@ -203,8 +203,8 @@
                     <!-- Brand -->
                     <div class="footer-col footer-col-brand">
                         <a class="footer-brand" href="{{ url_for('main.index') }}" aria-label="Triumphant Assemblies of God, home">
-                            <span class="brand-icon"><img class="brand-icon-shield" src="{{ url_for('static', filename='img/logo_ag.png') }}" width="48" height="48" alt=""></span>
-                            <span class="brand-icon"><img src="{{ url_for('static', filename='img/logo3.jpg') }}" width="48" height="48" alt=""></span>
+                            <span class="brand-icon"><picture><source srcset="{{ url_for('static', filename='img/logo_ag.webp') }}" type="image/webp"><img class="brand-icon-shield" src="{{ url_for('static', filename='img/logo_ag.png') }}" width="48" height="48" alt=""></picture></span>
+                            <span class="brand-icon"><picture><source srcset="{{ url_for('static', filename='img/logo3.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/logo3.jpg') }}" width="48" height="48" alt=""></picture></span>
                             <span class="brand-text">
                                 <strong>Triumphant</strong>
                                 <small>Assemblies of God</small>
@@ -280,13 +280,13 @@
         <div class="footer-bottom">
             <div class="container footer-bottom-inner">
                 <p class="footer-bottom-text">
-                    &copy; <span id="footerYear">2026</span> Triumphant Assemblies of God, Accra. All Rights Reserved.
+                    &copy; <span id="footerYear">{{ current_year }}</span> Triumphant Assemblies of God, Accra. All Rights Reserved.
                 </p>
                 <ul class="footer-legal">
                     <li><a href="{{ url_for('main.privacy_policy') }}">Privacy Policy</a></li>
                     <li><a href="{{ url_for('main.terms') }}">Terms &amp; Conditions</a></li>
                 </ul>
-                <p class="footer-bottom-text footer-credit">Developed by <strong>DelaTech Consult</strong></p>
+                <p class="footer-bottom-text footer-credit">Developed by <a href="https://delatechconsult.com" target="_blank" rel="noopener noreferrer"><strong>DelaTech Consult</strong></a></p>
             </div>
         </div>
             </footer>

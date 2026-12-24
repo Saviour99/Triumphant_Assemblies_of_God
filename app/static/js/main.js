@@ -328,13 +328,13 @@ function getCsrfToken() {
 // Shared by the Contact, Prayer Request and Volunteer forms. Each of these
 // forms already carried a <span class="field-error"> next to every input
 // (and `novalidate` on the <form>, deliberately disabling the browser's
-// own popup validation) but nothing ever populated them — a submit fired
+// own popup validation) but nothing ever populated them: a submit fired
 // straight off to the server with whatever was typed, valid or not, and
 // the visitor only learned something was wrong from one generic toast
 // after the round trip. This validates in place, fills in the matching
 // field-error span, and aborts the submit (no network request at all)
 // until every field passes. The server keeps the same checks independently
-// (app/routes.py) — this is about visitor experience, not the security
+// (app/routes.py); this is about visitor experience, not the security
 // boundary, which was already enforced server-side (required fields,
 // email format, CSRF, rate limiting, parameterised queries).
 const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -377,14 +377,14 @@ function validateEmailField(fieldId) {
     return true;
 }
 
-// Phone is optional on every one of these forms — an empty value is valid;
-// once something is typed, it has to look like a real phone number.
-function validateOptionalPhoneField(fieldId) {
+// Phone is required on every one of these forms; once something is typed,
+// it also has to look like a real phone number.
+function validatePhoneField(fieldId) {
     const input = document.getElementById(fieldId);
     const value = (input ? input.value : '').trim();
     if (!value) {
-        setFieldError(fieldId, '');
-        return true;
+        setFieldError(fieldId, 'Phone number is required.');
+        return false;
     }
     const digitCount = value.replace(/\D/g, '').length;
     if (!PHONE_CHARS_RE.test(value) || digitCount < 9 || digitCount > 15) {
@@ -426,6 +426,18 @@ function clearErrorOnEdit(form) {
     };
     form.addEventListener('input', handler);
     form.addEventListener('change', handler);
+}
+
+// The server does its own validation (e.g. a phone number that looks fine
+// client-side but doesn't normalize to a real number) and names which field
+// via `field` in its JSON error. Routes that field's message onto that
+// field's own span/red-border, the same place a client-side failure shows
+// it, instead of leaving it only in the corner toast.
+function applyServerFieldError(form, fieldMap, data) {
+    if (!data || !data.field || !fieldMap[data.field]) return false;
+    setFieldError(fieldMap[data.field], data.message);
+    focusFirstInvalid(form);
+    return true;
 }
 
 // Prayer Request Form
@@ -470,6 +482,7 @@ function initializePrayerForm() {
                     prayerForm.reset();
                     clearFieldErrors(prayerForm);
                 } else {
+                    applyServerFieldError(prayerForm, {email: 'prayerEmail', message: 'prayerMessage'}, data);
                     showNotification(data.message || 'Error submitting prayer request', 'error');
                 }
             } catch (error) {
@@ -489,7 +502,7 @@ function initializeContactForm() {
 
             const validName = validateRequiredText('contactName', 'Name');
             const validEmail = validateEmailField('contactEmail');
-            const validPhone = validateOptionalPhoneField('contactPhone');
+            const validPhone = validatePhoneField('contactPhone');
             const validSubject = validateRequiredSelect('contactSubject', 'subject');
             const validMessage = validateRequiredText('contactMessage', 'Message', 10);
             if (!validName || !validEmail || !validPhone || !validSubject || !validMessage) {
@@ -523,6 +536,9 @@ function initializeContactForm() {
                     contactForm.reset();
                     clearFieldErrors(contactForm);
                 } else {
+                    applyServerFieldError(contactForm, {
+                        email: 'contactEmail', phone: 'contactPhone', message: 'contactMessage'
+                    }, data);
                     showNotification(data.message || 'Error sending message', 'error');
                 }
             } catch (error) {
@@ -542,8 +558,10 @@ function initializeVolunteerForm() {
 
             const validName = validateRequiredText('volunteerName', 'Name');
             const validEmail = validateEmailField('volunteerEmail');
-            const validPhone = validateOptionalPhoneField('volunteerPhone');
-            if (!validName || !validEmail || !validPhone) {
+            const validPhone = validatePhoneField('volunteerPhone');
+            const validMinistry = validateRequiredSelect('volunteerMinistry', 'ministry');
+            const validAvailability = validateRequiredText('volunteerAvailability', 'This field');
+            if (!validName || !validEmail || !validPhone || !validMinistry || !validAvailability) {
                 focusFirstInvalid(volunteerForm);
                 showNotification('Please fix the highlighted fields before sending.', 'error');
                 return;
@@ -575,6 +593,10 @@ function initializeVolunteerForm() {
                     volunteerForm.reset();
                     clearFieldErrors(volunteerForm);
                 } else {
+                    applyServerFieldError(volunteerForm, {
+                        email: 'volunteerEmail', phone: 'volunteerPhone',
+                        ministry: 'volunteerMinistry', availability_note: 'volunteerAvailability'
+                    }, data);
                     showNotification(data.message || 'Error submitting volunteer form', 'error');
                 }
             } catch (error) {
@@ -825,7 +847,7 @@ function initializeEbookPurchase() {
                                             box.append(link);
                                             box.append('.');
                                         }
-                                        // Paid for — the email field and Buy button have
+                                        // Paid for: the email field and Buy button have
                                         // nothing left to do.
                                         if (emailInput) emailInput.remove();
                                         button.remove();
@@ -861,7 +883,7 @@ function initializeContactPageButtons() {
     // Pre-select the Subject dropdown from ?subject=... (e.g. a "Contact
     // this ministry" link, /contact?subject=youth-ministry). Only applied
     // when that value is actually one of the rendered <option>s (fixed
-    // subjects or a published ministry's slug) — anything else is ignored.
+    // subjects or a published ministry's slug); anything else is ignored.
     const subjectSelect = document.getElementById('contactSubject');
     if (subjectSelect) {
         const requested = new URLSearchParams(window.location.search).get('subject');
@@ -960,7 +982,7 @@ function initMediaFrames() {
     });
 }
 
-// Initialize all forms once on DOM ready. (Not also on window 'load' —
+// Initialize all forms once on DOM ready. (Not also on window 'load':
 // each init attaches a 'submit' listener, so registering twice would
 // submit every form twice.)
 document.addEventListener('DOMContentLoaded', function() {
@@ -979,7 +1001,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // ============ SINGLE-TRACK AUDIO PLAYBACK ============
 // Only one <audio> element (e.g. on the sermons audio archive) plays at a
-// time — starting a new track pauses every other one on the page.
+// time; starting a new track pauses every other one on the page.
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('audio').forEach(audio => {
         audio.addEventListener('play', () => {
@@ -1047,7 +1069,7 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
 // ============ ACTIVE NAV LINK ============
 // A link is active on an exact path match, or when the current page is a
 // sub-page of it (e.g. "/blog" stays active on "/blog/worship",
-// "/blog/testimonies", etc.) — except "/" (Home), which only matches itself,
+// "/blog/testimonies", etc.), except "/" (Home), which only matches itself,
 // since every path technically "starts with" it.
 function setActiveNavLink() {
     const currentLocation = location.pathname;

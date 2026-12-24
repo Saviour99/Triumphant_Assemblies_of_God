@@ -92,9 +92,9 @@ def send_email(to_address, subject, body, html=None, reply_to=None, tags=None,
             f"not sent. To: {to_address} | Subject: {subject}"
         )
         if current_app.debug and not current_app.testing:
-            # Development console only — app.logger in debug mode writes to
+            # Development console only: app.logger in debug mode writes to
             # stderr; the rotating log file is only attached when not debug.
-            current_app.logger.debug(f"[email stub body — dev console only]\n{body}")
+            current_app.logger.debug(f"[email stub body, dev console only]\n{body}")
         return False
 
     from_address = _from_address()
@@ -150,7 +150,7 @@ def _send_smtp(from_address, to_address, subject, body, html, reply_to):
                 server.login(smtp_user, smtp_password)
             server.sendmail(envelope_from, [to_address], msg.as_string())
     except (smtplib.SMTPException, OSError) as e:
-        # Don't 500 the request (or reveal whether the address exists) —
+        # Don't 500 the request (or reveal whether the address exists);
         # log the failure without the body.
         current_app.logger.error(
             f"send_email via SMTP failed To: {to_address} | Subject: {subject} | {type(e).__name__}"
@@ -190,7 +190,7 @@ def render_transactional(subject, heading, paragraphs, cta_label='', cta_url='',
         lines += [f'{cta_label}: {cta_url}', '']
     if note:
         lines += [note, '']
-    lines += ['--', DEFAULT_FROM_NAME, 'GPFH+9MW, Gbebu Rd, Accra, Ghana']
+    lines += ['--', DEFAULT_FROM_NAME, 'Dansoman, Accra, Ghana']
     if base:
         lines.append(base)
     return html, '\n'.join(lines)
@@ -258,12 +258,12 @@ def notify_church(subject, heading, details, paragraphs=None, reply_to=None,
                     send_email(to_address, subject, text, html=html, reply_to=reply_to,
                                tags=[{'name': 'category', 'value': category}],
                                timeout=NOTIFY_TIMEOUT, retry=False)
-            except Exception as e:  # noqa: BLE001 — background; log only
+            except Exception as e:  # noqa: BLE001 (background; log only)
                 app.logger.error(f"notify_church send failed: {type(e).__name__}")
 
         t = threading.Thread(target=_worker, name='notify-church', daemon=True)
         t.start()
         return t
-    except Exception as e:  # noqa: BLE001 — must never break the caller
+    except Exception as e:  # noqa: BLE001 (must never break the caller)
         current_app.logger.error(f"notify_church failed: {type(e).__name__}")
         return None

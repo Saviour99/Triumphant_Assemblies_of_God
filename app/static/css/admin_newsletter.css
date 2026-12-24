@@ -1,5 +1,5 @@
 /* Newsletter pages (compose / review / confirm / history). Builds only on
-   the tokens and components in admin.css — load after it. */
+   the tokens and components in admin.css; load after it. */
 
 /* Status pills for campaigns (draft/sending/sent; failed is in admin.css). */
 .status-draft { background: var(--idle-wash); color: var(--idle); }
@@ -223,6 +223,6 @@
 /* History table on the Newsletter landing page */
 .nl-history .cell-primary { display: block; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Stuck-send recovery notice: amber rather than red — nothing failed yet. */
+/* Stuck-send recovery notice: amber rather than red, since nothing failed yet. */
 .nl-stuck { background: var(--warn-wash); color: #5C3D00; border-top-color: #EED9A6; }
 .nl-stuck i { color: #C08A10; }

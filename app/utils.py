@@ -3,14 +3,16 @@ Shared input-sanitization and content-validation helpers, used by both the
 public API endpoints (app/routes.py) and the admin dashboard (app/admin.py).
 """
 
+import os
 import re
 from urllib.parse import urlparse
 
+from flask import current_app
 import email_validator as _email_validator_module
 from email_validator import validate_email as _validate_email_lib, EmailNotValidError, caching_resolver
 
 # WTForms' Email(check_deliverability=True) uses email-validator's global
-# DNS timeout (15s by default) — too long to block a request worker on.
+# DNS timeout (15s by default), too long to block a request worker on.
 _email_validator_module.DEFAULT_TIMEOUT = 3
 
 _TITLE_CASE_MINOR_WORDS = {
@@ -39,7 +41,7 @@ def smart_title_case(text):
         has_internal_upper = any(c.isupper() for c in word[1:])
         has_lower = any(c.islower() for c in word)
         is_edge = force_next or i == len(words) - 1
-        # A colon (or dash used as a separator) ends a clause — the next
+        # A colon (or dash used as a separator) ends a clause; the next
         # word is capitalized even if it would otherwise be a minor word.
         force_next = word.endswith(':') or word.endswith('-')
         if has_internal_upper and has_lower and not word.isupper():
@@ -49,7 +51,7 @@ def smart_title_case(text):
         if not is_edge and lowered in _TITLE_CASE_MINOR_WORDS:
             result.append(lowered)
             continue
-        # Capitalize the first LETTER, not just the first character —
+        # Capitalize the first LETTER, not just the first character:
         # leading punctuation (e.g. a stray "-" glued to the next word)
         # must not swallow the capital that belongs on the word itself.
         for j, ch in enumerate(word):
@@ -189,7 +191,7 @@ def sanitize_multiline_text(text):
 
 
 def is_youtube_url(url):
-    """Only allow youtube.com/youtu.be URLs — this value gets embedded
+    """Only allow youtube.com/youtu.be URLs: this value gets embedded
     directly in an <iframe src>, so it must not accept arbitrary URLs."""
     if not url:
         return False
@@ -201,7 +203,7 @@ def is_youtube_url(url):
 
 
 def is_facebook_url(url):
-    """Only allow facebook.com/fb.watch URLs — this value gets embedded in
+    """Only allow facebook.com/fb.watch URLs: this value gets embedded in
     Facebook's keyless video-plugin iframe, so it must not accept arbitrary
     URLs. Not full API validation, just a domain/pattern check."""
     if not url:
@@ -215,7 +217,7 @@ def is_facebook_url(url):
 
 # Known file signatures ("magic bytes") for the audio formats this project
 # accepts. Extension/MIME-type checks alone can be spoofed by renaming an
-# arbitrary file — this verifies the actual file content.
+# arbitrary file; this verifies the actual file content.
 _MP3_ID3_SIGNATURE = b'ID3'
 
 
@@ -288,7 +290,7 @@ def get_ebooks_by_category(category_slug):
     """Cached e-book reading-list query for the public /blog/worship,
     /blog/leadership and /blog/ebooks/<slug> pages. `category_slug` is an
     EbookCategory.slug ('worship', 'leadership', 'books', or any
-    admin-added category) — joined via Ebook.category_id, which replaced
+    admin-added category), joined via Ebook.category_id, which replaced
     the old flat Ebook.category string column (kept, unused, per
     CLAUDE.md's no-DROP rule). Only the DB fetch is cached (not the
     rendered page), so the live per-request CSRF token in the page is
@@ -300,7 +302,7 @@ def get_ebooks_by_category(category_slug):
     across requests), and the DB session they came from is torn down at
     the end of every request. Without eager loading, a later request's
     template touching e.category_ref would try to lazy-load it on a
-    detached instance and raise DetachedInstanceError — joinedload bakes
+    detached instance and raise DetachedInstanceError; joinedload bakes
     the category into the same query so it's already populated before
     the object is cached."""
     from sqlalchemy.orm import joinedload
@@ -325,6 +327,31 @@ def is_valid_photo_file(file_storage):
     if header.startswith(b'\xff\xd8\xff') or header.startswith(b'\x89PNG\r\n\x1a\n'):
         return True
     return header[:4] == b'RIFF' and header[8:12] == b'WEBP'
+
+
+def static_webp_variant(static_relative_path):
+    """Given a static/-relative image path (jpg/jpeg/png), return the
+    static/-relative path of its .webp sibling if one exists on disk,
+    else None. Used by templates to add a <picture><source type="image/
+    webp"> only when a pre-generated or uploaded webp twin actually
+    exists, so a missing sibling never breaks the page; registered as the
+    Jinja global `static_webp_variant` (app/__init__.py). Any new upload
+    saved as .webp by app/media.py needs no template change: this just
+    returns the same path unchanged, and the caller skips the extra
+    <source> since the img src is already a webp file."""
+    if not static_relative_path or not isinstance(static_relative_path, str):
+        return None
+    root, ext = os.path.splitext(static_relative_path)
+    if ext.lower() == '.webp':
+        return None  # already webp; no separate source needed
+    if ext.lower() not in ('.jpg', '.jpeg', '.png'):
+        return None
+    webp_relative = root + '.webp'
+    try:
+        abs_path = os.path.join(current_app.static_folder, webp_relative)
+        return webp_relative if os.path.isfile(abs_path) else None
+    except Exception:
+        return None
 
 
 @cache.memoize(timeout=300)

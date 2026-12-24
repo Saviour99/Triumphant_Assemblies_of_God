@@ -4,13 +4,13 @@ Admin: Hero / banner background images.
 Owner request: the homepage hero and every inner-page banner background
 ("hero/banner background images" per `app/templates/public/_page_header.html`
 and the homepage's `#hero` poster image) should be changeable by the
-developer alone — not pastor, not a plain admin account, even one with
+developer alone, not pastor, not a plain admin account, even one with
 every grantable section ticked. That's why this is its own page, gated by
 `@developer_required` (stricter than `@roles_required('developer', 'pastor')`,
 which is what the general /admin/site-settings text-field page uses), and
 why it isn't just another field on that page.
 
-Storage is still the plain `site_settings` key/value table — no new model,
+Storage is still the plain `site_settings` key/value table, no new model,
 no schema change. The keys/defaults/labels live in
 `app/site_settings.py::HERO_IMAGE_DEFAULTS` (kept separate from the main
 `DEFAULTS`/`SETTING_KEYS` used by the general settings form, since those
@@ -19,11 +19,11 @@ and writing go through `app.site_settings.load_raw_settings()` /
 `save_hero_image()`.
 
 Upload handling mirrors app/admin_gallery.py: magic-byte check
-(`is_valid_photo_file` — JPEG/PNG/WebP), then `app.media.process_uploaded_image`
-(same 1920px-long-edge sizing as a gallery photo — these are full-width
+(`is_valid_photo_file`: JPEG/PNG/WebP), then `app.media.process_uploaded_image`
+(same 1920px-long-edge sizing as a gallery photo, since these are full-width
 banner backgrounds, not avatar-sized), saved under
 `UPLOAD_FOLDER/hero/<uuid>_<name>`. The previous file is removed only if it
-was itself a previous upload under `uploads/hero/` — a bundled default
+was itself a previous upload under `uploads/hero/`; a bundled default
 asset under `img/pages/...` / `img/...` is never deleted, since reverting to
 "no custom upload" should stay possible by clearing settings by hand.
 """
@@ -59,7 +59,7 @@ def _file_field(label):
 
 
 class HeroImagesForm(FlaskForm):
-    """One optional FileField per HERO_IMAGE_DEFAULTS key — leave any of
+    """One optional FileField per HERO_IMAGE_DEFAULTS key: leave any of
     them blank to keep that page's current image; only the ones with a
     file chosen are replaced."""
     hero_image_home = _file_field(ss.HERO_IMAGE_LABELS['hero_image_home'])

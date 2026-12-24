@@ -86,7 +86,6 @@ def test_contact_js_payload_includes_phone():
     ('+233 (50) 111-6130', '+233501116130'),
     ('00233501116130', '+233501116130'),
     ('+44 20 7946 0958', '+442079460958'),
-    ('', None),
 ])
 def test_contact_api_saves_phone(app, typed, stored):
     r = app.test_client().post('/api/contact-form', json={
@@ -99,6 +98,17 @@ def test_contact_api_saves_phone(app, typed, stored):
     assert m.phone is None or len(m.phone) <= 20
 
 
+def test_contact_api_rejects_missing_phone(app):
+    """Phone is a required field on the contact form, not optional."""
+    r = app.test_client().post('/api/contact-form', json={
+        'name': 'Yaw', 'email': 'yaw@example.com', 'phone': '',
+        'subject': 'general', 'message': 'Hello, this is my message.',
+    })
+    assert r.status_code == 400
+    assert r.get_json()['field'] == 'phone'
+    assert ContactMessage.query.filter_by(name='Yaw').first() is None
+
+
 @pytest.mark.parametrize('typed', [
     'ext 12',
     'call me on 0501116130 please, after 6pm',
@@ -106,21 +116,24 @@ def test_contact_api_saves_phone(app, typed, stored):
 ])
 def test_contact_api_rejects_unparseable_phone(app, typed):
     """A phone that doesn't normalize (app.site_settings.normalize_phone)
-    is rejected with a 400, not silently saved as garbage text — same
+    is rejected with a 400, not silently saved as garbage text: same
     standard as phone_number_validator used by admin-side phone fields."""
     r = app.test_client().post('/api/contact-form', json={
         'name': 'Yaw', 'email': 'yaw@example.com', 'phone': typed,
         'subject': 'general', 'message': 'Hello, this is my message.',
     })
     assert r.status_code == 400
+    assert r.get_json()['field'] == 'phone'
     assert ContactMessage.query.filter_by(name='Yaw').first() is None
 
 
 def test_contact_api_rejects_short_message(app):
     r = app.test_client().post('/api/contact-form', json={
-        'name': 'Yaw', 'email': 'yaw@example.com', 'subject': 'general', 'message': 'too short',
+        'name': 'Yaw', 'email': 'yaw@example.com', 'phone': '050 111 6130',
+        'subject': 'general', 'message': 'too short',
     })
     assert r.status_code == 400
+    assert r.get_json()['field'] == 'message'
     assert ContactMessage.query.filter_by(name='Yaw').first() is None
 
 

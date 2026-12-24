@@ -1,0 +1,100 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import field %}
+{% block title %}{{ 'Edit' if member else 'Add' }} Leader - Admin{% endblock %}
+{% block page_title %}{{ 'Edit leader' if member else 'Add leader' }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_leadership.css') }}">{% endblock %}
+
+{% block page_intro %}<a href="{{ url_for('admin.leadership_list') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All leaders</a>{% endblock %}
+
+{% block content %}
+{% set current_photo = url_for('static', filename=member.photo_filename) if member and member.photo_filename else None %}
+<form method="POST" enctype="multipart/form-data" novalidate class="panel panel-narrow">
+    {{ form.hidden_tag() }}
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Profile</h2>
+            <p class="form-section-text">Shown on the About page exactly as entered.</p>
+        </div>
+        <div>
+            {{ field(form.full_name, help='Include a title if they use one, e.g. Rev. or Mrs.') }}
+            {{ field(form.role_pill, help='Short badge shown on their photo and card, e.g. Senior Pastor.') }}
+            {{ field(form.title, help="Their full title line, e.g. Deacon of Hospitality & Church Secretary.") }}
+            {{ field(form.tags, optional=True, help='One short tag per line, e.g. a qualification or ministry team.', rows=3) }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Bio</h2>
+            <p class="form-section-text">A blank line starts a new paragraph; **double asterisks** make text bold. No other HTML.</p>
+        </div>
+        <div>
+            {{ field(form.bio, rows=6) }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Scripture (optional)</h2>
+            <p class="form-section-text">Shown as a highlighted quote beneath the bio.</p>
+        </div>
+        <div>
+            {{ field(form.scripture_text, optional=True, help='The verse or passage text.', rows=2) }}
+            {{ field(form.scripture_citation, optional=True, help='e.g. Philippians 4:13.') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Photo</h2>
+            <p class="form-section-text">A real photo of this person, shared with their permission. Without one, the website shows their initials.</p>
+        </div>
+        <div>
+            {% if current_photo %}
+            <div class="lead-admin-current">
+                <span class="preview-frame media-frame"><img class="media-frame__img" src="{{ current_photo }}" alt="Current photo of {{ member.full_name }}" width="112" height="140"><span class="media-frame__fallback lead-admin-mono" aria-hidden="true">{{ member.initials }}</span></span>
+                <div class="field mb-0">
+                    <div class="form-check">
+                        {{ form.remove_photo(class="form-check-input") }}
+                        {{ form.remove_photo.label(class="form-check-label") }}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {{ field(form.photo, label=('Replace photo' if current_photo else 'Photo'), optional=True, help='JPG, PNG or WebP, up to 3 MB. Portrait photos (head and shoulders) crop best.', accept='image/jpeg,image/png,image/webp') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Contact (optional)</h2>
+            <p class="form-section-text">Shown as a "Send a message" link on their card.</p>
+        </div>
+        <div>
+            {{ field(form.contact_email, optional=True, type='email') }}
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">On the website</h2>
+            <p class="form-section-text">Lower numbers show first. You can also use the arrows on the list.</p>
+        </div>
+        <div>
+            {{ field(form.display_order, help='0 to 9999.', type='number', min='0', max='9999', inputmode='numeric') }}
+            <div class="field">
+                <div class="form-check">
+                    {{ form.is_published(class="form-check-input") }}
+                    {{ form.is_published.label(class="form-check-label") }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-admin-gold">{{ 'Save changes' if member else 'Add leader' }}</button>
+        <a href="{{ url_for('admin.leadership_list') }}" class="btn btn-admin-quiet">Cancel</a>
+    </div>
+</form>
+{% endblock %}

@@ -1,0 +1,30 @@
+/* Admin leadership list + form. Uses admin.css tokens and the shared
+   .media-frame classes (admin.css); only sizes and the monogram live here. */
+
+.lead-admin-table td { vertical-align: middle; }
+.lead-admin-who { display: flex; gap: 12px; align-items: center; min-width: 220px; }
+.lead-admin-who .cell-sub { display: block; }
+
+/* 4:5 portrait thumbnail, same crop as the public About page card. */
+.lead-admin-photo { width: 48px; --mf-ratio: 4 / 5; }
+.lead-admin-photo:focus-visible { outline: 2px solid var(--royal-blue); outline-offset: 2px; }
+
+/* Initials fallback; display is controlled by .media-frame.is-empty. */
+.lead-admin-mono {
+    background: var(--royal-blue);
+    color: var(--gold);
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.lead-admin-order { display: flex; gap: 6px; align-items: center; }
+.lead-admin-order-num { min-width: 2ch; font-variant-numeric: tabular-nums; font-weight: 600; }
+.lead-admin-order form { margin: 0; }
+.lead-admin-order .btn { padding: 2px 8px; line-height: 1.2; }
+
+.lead-admin-actions .row-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+.lead-admin-current { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
+.lead-admin-current .preview-frame { width: 112px; --mf-ratio: 4 / 5; }
+.lead-admin-current .lead-admin-mono { font-size: 2rem; }

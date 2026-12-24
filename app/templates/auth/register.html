@@ -36,6 +36,7 @@
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.phone.id }}">Phone Number</label>
                             {{ form.phone(class="form-control form-control-custom", autocomplete="tel", placeholder="+233 20 000 0000") }}
+                            {% for error in form.phone.errors %}<span class="field-error" role="alert">{{ error }}</span>{% endfor %}
                         </div>
                         <div class="mb-3">
                             <label class="form-label-custom" for="{{ form.date_of_birth.id }}">Date of Birth <span class="field-optional">optional</span></label>

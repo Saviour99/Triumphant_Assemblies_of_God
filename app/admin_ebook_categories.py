@@ -8,7 +8,7 @@ list rather than adding a second sidebar item for one small sub-table).
 Routes register onto `admin_bp`; imported at the bottom of app/admin.py,
 same convention as app/admin_ministries.py. Categories are hard-deleted
 one row at a time (nothing else references an EbookCategory by a NOT NULL
-foreign key — Ebook.category_id is nullable, so deleting a category used
+foreign key: Ebook.category_id is nullable, so deleting a category used
 by a book just clears that book's category rather than deleting the book).
 """
 
@@ -109,7 +109,7 @@ def ebook_category_delete(category_id):
     name = category.slug
     label = category.name
     # Ebook.category_id is nullable (ON DELETE is RESTRICT, not SET NULL, at
-    # the DB level — see init_db.py's fk_ebooks_category), so every linked
+    # the DB level; see init_db.py's fk_ebooks_category), so every linked
     # book is explicitly uncategorized first; without this the delete below
     # would be rejected by the foreign key instead of clearing it.
     linked_books = category.ebooks.all()
@@ -123,7 +123,7 @@ def ebook_category_delete(category_id):
     from app import cache
     cache.delete_memoized(get_ebooks_by_category, name)
     if book_count:
-        flash(f'{label} removed. {book_count} e-book(s) are now uncategorized — edit them to pick a new category.', 'warning')
+        flash(f'{label} removed. {book_count} e-book(s) are now uncategorized; edit them to pick a new category.', 'warning')
     else:
         flash(f'{label} removed.', 'success')
     return redirect(url_for('admin.ebook_categories_list'))

@@ -57,7 +57,7 @@
                 <a href="{{ url_for('main.volunteer') }}" class="btn-primary-gold">Tell us you'd like to serve</a>
             </div>
             <div class="col-lg-6">
-                <img src="{{ url_for('static', filename='img/content/volunteers-joy.jpg') }}" alt="Smiling church members holding Bibles and books together" class="photo-frame" loading="lazy" width="1200" height="800">
+                <picture><source srcset="{{ url_for('static', filename='img/content/volunteers-joy.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/content/volunteers-joy.jpg') }}" alt="Smiling church members holding Bibles and books together" class="photo-frame" loading="lazy" width="1200" height="800"></picture>
             </div>
         </div>
     </div>

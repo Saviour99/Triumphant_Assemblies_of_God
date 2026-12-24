@@ -1,21 +1,21 @@
 """
 SMS notifications to Members, sent over the Vynfy transport in
 app/vynfy_client.py (app/vynfy_client.py::send_sms). Phone numbers are
-always normalised first with app.site_settings.normalize_phone — the one
-phone normalizer this codebase has — so a blank or unparsable number is
+always normalised first with app.site_settings.normalize_phone, the one
+phone normalizer this codebase has, so a blank or unparsable number is
 skipped rather than sent somewhere wrong.
 
 Three features, all best-effort (never raise past this module, never
 block/slow down the caller's own request):
 
-* Welcome SMS — send_welcome_sms(), called once from app/auth.py::register
+* Welcome SMS: send_welcome_sms(), called once from app/auth.py::register
   right after a member account is created. Skips silently if the member
   has no phone number.
-* Bulk SMS — send_bulk_sms(), used by the admin "Bulk SMS" section
+* Bulk SMS: send_bulk_sms(), used by the admin "Bulk SMS" section
   (app/admin_sms.py) to message every Member with a usable phone number.
   Synchronous: the member count here is small (owner's own words), so no
-  queue/worker is used — see CLAUDE.md.
-* Birthday SMS — `flask sms send-birthdays`, a Flask CLI command (NOT an
+  queue/worker is used; see CLAUDE.md.
+* Birthday SMS: `flask sms send-birthdays`, a Flask CLI command (NOT an
   in-process scheduler: this app can run multiple Gunicorn worker
   processes, and an in-app scheduler running in every worker would send
   the same text several times to the same person). Meant to be invoked
@@ -26,7 +26,7 @@ block/slow down the caller's own request):
   (see CLAUDE.md for the full operator note). Idempotent: Member.
   last_birthday_sms_sent_date is checked and set per member, so running
   the command twice on the same day never double-sends.
-* Anniversary SMS — `flask sms send-anniversaries`, same shape as
+* Anniversary SMS: `flask sms send-anniversaries`, same shape as
   send-birthdays but for MarriedCouple rows (app/admin_married_couples.py
   is where admins add/edit/delete those). Two separate texts are sent per
   matching couple, one to husband_phone and one to wife_phone. Meant to
@@ -91,7 +91,7 @@ def anniversary_message(spouse_name, other_spouse_name):
 
 def _send(phone_raw, message):
     """Normalise + send one SMS. Returns True on success, False on any
-    failure (unusable number, VynfyError, or anything unexpected) — never
+    failure (unusable number, VynfyError, or anything unexpected); never
     raises, so callers can loop over many members safely."""
     e164 = normalize_phone(phone_raw)
     if not e164:
@@ -102,7 +102,7 @@ def _send(phone_raw, message):
     except VynfyError as exc:
         log.warning('SMS to a member failed: %s', exc.message)
         return False
-    except Exception:  # noqa: BLE001 — must never break the caller
+    except Exception:  # noqa: BLE001 (must never break the caller)
         log.exception('Unexpected error sending SMS')
         return False
 
@@ -179,7 +179,7 @@ def send_anniversaries_command():
     """Send a wedding-anniversary text to both spouses of every
     MarriedCouple whose wedding_date falls on today's month/day, skipping
     any couple already sent one today. Two separate SMS per couple (one
-    to husband_phone, one to wife_phone); each is best-effort — a failure
+    to husband_phone, one to wife_phone); each is best-effort, so a failure
     on one side never blocks the other. Safe to run more than once on the
     same day (idempotent)."""
     today = date.today()

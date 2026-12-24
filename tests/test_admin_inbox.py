@@ -13,7 +13,7 @@ from app.models import ContactMessage, NewsletterSubscriber, PrayerRequest
 
 @pytest.fixture(autouse=True)
 def _skip_email_deliverability_check():
-    """validate_email() does a real MX/A DNS lookup (app/utils.py) — fine
+    """validate_email() does a real MX/A DNS lookup (app/utils.py); fine
     in production, a flaky/offline dependency in a test run, and
     'example.com' itself has no deliverable MX record. Keep syntax
     checking (so 'not-an-email' still fails) but drop check_deliverability,

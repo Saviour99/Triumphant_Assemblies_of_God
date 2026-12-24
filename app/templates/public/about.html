@@ -147,6 +147,7 @@
 </section>
 
 <!-- Leadership Team -->
+{% if leadership_members %}
 <section class="leadership-section bg-light">
   <div class="container">
 
@@ -155,121 +156,44 @@
       <p>Dedicated servants leading TAG with vision and integrity.</p>
     </div>
 
-    <!-- Rev. Rexford Peprah -->
-    <div class="leader-block mb-4">
-      <div class="lb-inner">
+    {% for leader in leadership_members %}
+    <div class="leader-block {{ 'mb-4' if not loop.last }}">
+      <div class="lb-inner {{ 'lb-reverse' if loop.index0 is odd }}">
         <div class="lb-photo">
-          <img src="{{ url_for('static', filename='img/pastor_about.jpg') }}" alt="Rev. Rexford Peprah">
-          <div class="lb-photo-overlay"></div>
-          <div class="lb-photo-badge">Rev. Rexford Peprah<small>Senior Pastor</small></div>
+          {% if leader.photo_filename %}
+          <img src="{{ url_for('static', filename=leader.photo_filename) }}" alt="{{ leader.full_name }}">
+          {% else %}
+          <div class="lb-photo-mono" aria-hidden="true">{{ leader.initials }}</div>
+          {% endif %}
+          <div class="lb-photo-overlay {{ 'lb-overlay-right' if loop.index0 is odd }}"></div>
+          <div class="lb-photo-badge {{ 'lb-badge-right' if loop.index0 is odd }}">{{ leader.full_name }}<small>{{ leader.role_pill }}</small></div>
         </div>
         <div class="lb-content">
-          <span class="lb-role-pill">Senior Pastor</span>
-          <h3 class="lb-name">Rev. Rexford Peprah</h3>
-          <p class="lb-title">Senior Pastor, Triumphant Assemblies of God</p>
+          <span class="lb-role-pill">{{ leader.role_pill }}</span>
+          <h3 class="lb-name">{{ leader.full_name }}</h3>
+          <p class="lb-title">{{ leader.title }}</p>
+          {% if leader.tag_list %}
           <div class="lb-tags">
-            <span class="lb-tag">MA – Biblical Studies, Global University USA</span>
-            <span class="lb-tag">MBA – Finance, Univ. of Ghana (LEGON)</span>
-            <span class="lb-tag">Ordained Minister, AG Ghana</span>
-            <span class="lb-tag">Author & Conference Speaker</span>
+            {% for tag in leader.tag_list %}<span class="lb-tag">{{ tag }}</span>{% endfor %}
           </div>
-          <p class="lb-bio"><b><em>Rev. Rexford Peprah</em></b> is a seasoned minister of the Gospel, <b>dynamic leader</b>, <b>author</b>, <b>conference speaker</b>, and <b>church administrator</b> with a passion for <b>spiritual growth</b>, <b>leadership development</b>, and <b>transformational ministry</b>. He provides <b>visionary leadership</b>, <b>pastoral oversight</b>, and <b>strategic direction</b> for the church's mission and growth. A gifted communicator, he is widely recognized as a conference speaker who ministers with <b>clarity</b>, <b>wisdom</b>, and <b>practical insight</b>. He has also trained corporate executives in <b>soft skills</b>, <b>Finance</b>, and <b>Data Analytic</b>s. Known for his humility, integrity, and people-centered leadership, he continues to mentor emerging leaders and serve the body of Christ with dedication and excellence. He is happily married to <b><em>Mrs. Diana Peprah</em></b>, and they are blessed with two children, <b><em>Comfort</em></b> and <b><em>Seth</em></b>.</p>
-          {% if church_info.leader_emails.pastor %}
-          <a href="mailto:{{ church_info.leader_emails.pastor }}" class="lb-contact">
+          {% endif %}
+          <div class="lb-bio">{{ render_detail_content(leader.bio) }}</div>
+          {% if leader.scripture_text %}
+          <div class="lb-scripture">{{ leader.scripture_text }}{% if leader.scripture_citation %} <cite>{{ leader.scripture_citation }}</cite>{% endif %}</div>
+          {% endif %}
+          {% if leader.contact_email %}
+          <a href="mailto:{{ leader.contact_email }}" class="lb-contact">
             <i class="fas fa-envelope" aria-hidden="true"></i> Send a Message
           </a>
           {% endif %}
         </div>
       </div>
     </div>
-
-    <!-- Deacon James Larry Gordor -->
-    <div class="leader-block mb-4">
-      <div class="lb-inner lb-reverse">
-        <div class="lb-photo">
-          <img src="{{ url_for('static', filename='img/deacon_james.jpg') }}" alt="Deacon James Larry Gordor">
-          <div class="lb-photo-overlay lb-overlay-right"></div>
-          <div class="lb-photo-badge lb-badge-right">Dcn. James Larry Gordor<small>Deacon of Hospitality</small></div>
-        </div>
-        <div class="lb-content">
-          <span class="lb-role-pill">Deacon of Hospitality & Church Secretary</span>
-          <h3 class="lb-name">Deacon James Larry Gordor</h3>
-          <p class="lb-title">Deacon of Hospitality & Church Secretary</p>
-          <div class="lb-tags">
-            <span class="lb-tag">8+ Years at TAG</span>
-            <span class="lb-tag">Chief Operations Manager, 7+ Yrs</span>
-            <span class="lb-tag">Hospitality Ministry</span>
-          </div>
-          <p class="lb-bio"><b><em>Deacon James Larry Gordor</em></b> is a dedicated servant of God and faithful leader at <b>TAG</b>, serving as <b>Deacon of Hospitality</b> and <b>Church Secretary</b>. He supports the smooth administration of the church and helps create a <b>welcoming</b>, <b>orderly</b>, and <b>hospitable environment</b> for members, visitors, and guests. He has faithfully served in various capacities within TAG for over <b>eight years</b>. Professionally, he has worked as a <b>Chief Operations Manager</b> for over <b>seven years</b>, bringing valuable <b>leadership</b> and <b>coordination expertise</b> to his ministry service. He is happily married to <b><em>Mrs. Juliana Gordor</em></b>, and together they have enjoyed <b>sixteen years</b> of marriage. They are blessed with a <b>daughter</b> and remain committed to serving God faithfully.</p>
-          <div class="lb-scripture">"I can do all things through Christ who strengthens me." <cite>Philippians 4:13</cite></div>
-          {% if church_info.leader_emails.deacon_hospitality %}
-          <a href="mailto:{{ church_info.leader_emails.deacon_hospitality }}" class="lb-contact">
-            <i class="fas fa-envelope" aria-hidden="true"></i> Send a Message
-          </a>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-
-    <!-- Deacon Yaw Eric Oppong -->
-    <div class="leader-block mb-4">
-      <div class="lb-inner">
-        <div class="lb-photo">
-          <img src="{{ url_for('static', filename='img/deacon_eric.jpg') }}" alt="Deacon Yaw Eric Oppong">
-          <div class="lb-photo-overlay"></div>
-          <div class="lb-photo-badge">Dcn. Yaw Eric Oppong<small>Children's Ministry Liaison</small></div>
-        </div>
-        <div class="lb-content">
-          <span class="lb-role-pill">Children's Ministry Liaison to the Church Board</span>
-          <h3 class="lb-name">Deacon Yaw Eric Oppong</h3>
-          <p class="lb-title">Deacon of the Church Board, Children's Ministry Liaison &amp; Praise &amp; Worship Team Member</p>
-          <div class="lb-tags">
-            <span class="lb-tag">Children's Ministry Liaison</span>
-            <span class="lb-tag">Praise &amp; Worship Team</span>
-            <span class="lb-tag">Recording Artist</span>
-          </div>
-          <p class="lb-bio"><b><em>Deacon Yaw Eric Oppong</em></b> is a devoted servant of God, a faithful husband to <b><em>Mrs. Gladys Oppong</em></b>, and a committed leader within the TAG family. He currently serves as a Deacon on the Church Board, where he also acts as the <b>Children's Ministry Liaison Officer</b>, representing the heart and needs of the children's ministry at board level. He is also an active member of the <b>Praise &amp; Worship Team</b>, using his gift of <b>music</b> to lead God's people into His presence. Deacon Oppong came to Christ as a young adult over two decades ago, and since then has served faithfully in several roles at TAG over the years. A gifted <b>singer</b> with an album to his name, he continues to be a <b>blessing</b> and a <b>pillar of support</b> to the church's music ministry.</p>
-          <div class="lb-scripture">"As the partridge sitteth on eggs, and hatcheth them not; so he that getteth riches, and not by right, shall leave them in the midst of his days, and at his end shall be a fool." <cite>Jeremiah 17:11 (KJV)</cite></div>
-          {% if church_info.leader_emails.deacon_children %}
-          <a href="mailto:{{ church_info.leader_emails.deacon_children }}" class="lb-contact">
-            <i class="fas fa-envelope" aria-hidden="true"></i> Send a Message
-          </a>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-
-    <!-- Mrs. Evelyn Gbagbo -->
-    <div class="leader-block">
-      <div class="lb-inner lb-reverse">
-        <div class="lb-photo">
-          <img src="{{ url_for('static', filename='img/deaconess_evelyn.jpg') }}" alt="Mrs. Evelyn Gbagbo">
-          <div class="lb-photo-overlay lb-overlay-right"></div>
-          <div class="lb-photo-badge lb-badge-right">Mrs. Evelyn Gbagbo<small>Deaconess & Church Treasurer</small></div>
-        </div>
-        <div class="lb-content">
-          <span class="lb-role-pill">Deaconess & Women's Ministry Liaison</span>
-          <h3 class="lb-name">Mrs. Evelyn Gbagbo</h3>
-          <p class="lb-title">Deaconess, Women's Ministry Liaison & Church Treasurer</p>
-          <div class="lb-tags">
-            <span class="lb-tag">Women's Ministry Liaison</span>
-            <span class="lb-tag">Church Treasurer</span>
-            <span class="lb-tag">Children's Ministry Admin</span>
-            <span class="lb-tag">Ewe Sunday School Teacher</span>
-          </div>
-          <p class="lb-bio"><b><em>Mrs. Evelyn Gbagbo</em></b> is a devoted servant of God and faithful member of the TAG Church Board, serving as <b>Deaconess</b> and <b>Women's Ministry Liaison</b>. She helps strengthen <b>communication</b>, <b>collaboration</b>, and <b>alignment</b> between the Women's Ministry and church leadership, while supporting initiatives that empower and uplift women. She plays a key role in administering the <b>Children's Ministry</b>, and as <b>Church Treasurer</b> she supports the sound financial administration of the ministry with <b>integrity</b> and <b>diligence</b>. She also serves faithfully as the <b>Ewe Sunday School Teacher</b>, teaching God's Word with clarity and cultural relevance. She is happily married to <b><em>Mr. George Gbagbo</em></b>, and together they have enjoyed <b>26 years</b> of marriage. They are blessed with <b>three</b> children.</p>
-          <div class="lb-scripture">Favourite scripture: Psalm 35, a passage that reflects her confidence in God's protection, justice, and deliverance. <cite>Psalm 35</cite></div>
-          {% if church_info.leader_emails.deaconess %}
-          <a href="mailto:{{ church_info.leader_emails.deaconess }}" class="lb-contact">
-            <i class="fas fa-envelope" aria-hidden="true"></i> Send a Message
-          </a>
-          {% endif %}
-        </div>
-      </div>
-    </div>
+    {% endfor %}
 
   </div>
 </section>
+{% endif %}
 
 {# Church executives: managed in /admin/executives (photo, name, role only).
    Hidden entirely until at least one executive is published. #}

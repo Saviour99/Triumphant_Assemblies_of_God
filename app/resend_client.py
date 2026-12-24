@@ -1,5 +1,5 @@
 """
-Low-level Resend (resend.com) REST client — the single place the app talks
+Low-level Resend (resend.com) REST client: the single place the app talks
 to the Resend API. Shared by transactional email (app/email_utils.py) and
 anything else that needs Resend (e.g. newsletter Broadcasts/Audiences).
 
@@ -14,14 +14,14 @@ Plain `requests`, no SDK (same style as the Paystack and Mailchimp code).
         True when RESEND_API_KEY is set.
 
 Retry policy: one retry after a short backoff on HTTP 5xx, on 429
-`rate_limit_exceeded` (never on daily/monthly quota 429s — retrying can't
+`rate_limit_exceeded` (never on daily/monthly quota 429s, since retrying can't
 help), on 409 `concurrent_idempotent_requests`, and on network errors when
 the call is safe to repeat (GET, or a request carrying an Idempotency-Key,
 which Resend de-duplicates for 24h). The same Idempotency-Key is reused on
 the retry, so a retried POST /emails can never send twice.
 
 Errors are logged by callers; ResendError carries only the HTTP status, the
-Resend error name and its message — never the API key or request body.
+Resend error name and its message, never the API key or request body.
 """
 
 import os
@@ -60,7 +60,7 @@ def _cfg(key, default=''):
     try:
         from app.integrations import get_integration
         val = get_integration(key, None)
-    except Exception:  # noqa: BLE001 — missing module / no app context
+    except Exception:  # noqa: BLE001 (missing module / no app context)
         val = None
     if val is None or val == '':
         try:

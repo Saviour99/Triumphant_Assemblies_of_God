@@ -32,7 +32,7 @@ def _signed_out_inactive_admin():
 def developer_required(view_func):
     """Stricter than @admin_required: only the developer role may proceed.
     Used for account management (editing/resetting other admins' passwords)
-    and the login-audit log — the plain 'admin' role should not see either."""
+    and the login-audit log; the plain 'admin' role should not see either."""
     @wraps(view_func)
     def wrapped(*args, **kwargs):
         from app.models import Admin
@@ -83,11 +83,11 @@ def permission_required(section_key):
     Developer and pastor pass every section; role 'admin' passes only the
     sections in its permission list (see `Admin.can` in app/models.py).
     A denied admin is flashed and sent back to the dashboard (or gets a
-    plain 403 on JSON endpoints under /admin/api/)."""
+    plain 403 on JSON endpoints under the admin API path)."""
     def decorator(view_func):
         @wraps(view_func)
         def wrapped(*args, **kwargs):
-            from flask import flash, request
+            from flask import flash, request, current_app
             from app.models import Admin
             if not current_user.is_authenticated:
                 return redirect(url_for('admin.login'))
@@ -96,7 +96,7 @@ def permission_required(section_key):
             if not current_user.is_active:
                 return _signed_out_inactive_admin()
             if not current_user.can(section_key):
-                if request.path.startswith('/admin/api/'):
+                if request.path.startswith(current_app.config['ADMIN_URL_PREFIX'] + '/api/'):
                     abort(403)
                 flash("You don't have access to that section.", 'danger')
                 return redirect(url_for('admin.dashboard'))

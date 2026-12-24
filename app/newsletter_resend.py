@@ -2,7 +2,7 @@
 Newsletter delivery through Resend (resend.com) Broadcasts + Contacts.
 
 All HTTP goes through the shared low-level client app/resend_client.py
-(`request()` / `send_email()` / ResendError) — this module only knows the
+(`request()` / `send_email()` / ResendError); this module only knows the
 newsletter-specific endpoints:
 
     GET   /contacts?segment_id=..&limit=100&after=..   who's in the list
@@ -164,7 +164,7 @@ def audience_count():
 
 def sync_contacts(emails):
     """Make sure every website sign-up is a contact in the newsletter
-    segment — without ever re-subscribing someone who opted out.
+    segment, without ever re-subscribing someone who opted out.
 
     Unsubscribing happens in Resend (the {{{RESEND_UNSUBSCRIBE_URL}}} link
     sets the contact's global `unsubscribed` flag), not in our

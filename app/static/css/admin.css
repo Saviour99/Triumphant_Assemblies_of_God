@@ -1,4 +1,4 @@
-/* Admin area — Triumphant Assemblies of God.
+/* Admin area: Triumphant Assemblies of God.
 
    Direction: a working ledger, not a marketing page. Flat royal-blue
    sidebar, white work surface on a cool paper grey, hairline structure
@@ -8,6 +8,11 @@
    The one motion moment is the dashboard figures counting up on load.
 
    This file is self-contained: admin pages never load style.css. */
+
+/* A <picture> wrapping an <img> (added for WebP sources) must never change
+   layout: display: contents removes the wrapper's own box so every
+   existing img selector/grid/flex rule still targets the img directly. */
+picture { display: contents; }
 
 /* Defensive reset: don't depend on the Bootstrap CDN having loaded for
    box sizing to be correct (width:100% + padding overflowing on mobile). */
@@ -48,7 +53,7 @@
 
     --font-ui: 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --font-display: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-    /* Legacy aliases — older inline styles may still reference these. */
+    /* Legacy aliases: older inline styles may still reference these. */
     --font-body: var(--font-ui);
     --text-dark: var(--ink);
     --text-muted: var(--muted);
@@ -1169,7 +1174,7 @@ body.admin-body {
         gap: 40px;
         position: relative;
     }
-    /* A single fine gold rule down the panel edge — the only ornament. */
+    /* A single fine gold rule down the panel edge, the only ornament. */
     .auth-aside::after {
         content: '';
         position: absolute;
@@ -1211,7 +1216,7 @@ body.admin-body {
 /* ============ RESPONSIVE: OFF-CANVAS SIDEBAR ============
    Desktop (>=992px): sidebar is sticky in-flow. Below: fixed off-canvas
    panel, opened by #sidebarToggle (admin.js). Deliberately NOT setting
-   overflow-x:hidden on html/body — that turns body into a scroll
+   overflow-x:hidden on html/body: that turns body into a scroll
    container and breaks the desktop sidebar's position:sticky. */
 html.sidebar-open-lock,
 html.sidebar-open-lock body {
@@ -1373,7 +1378,7 @@ a.pager-link:focus-visible { outline: 2px solid var(--royal-blue); outline-offse
 @media (max-width: 575.98px) { .pager { padding: 12px 16px; } }
 
 /* ==========================================================================
-   Media frames — uploaded images (avatars, testimony photos, event images,
+   Media frames: uploaded images (avatars, testimony photos, event images,
    e-book covers) always sit in a fixed shape and are clipped to it.
    Same contract as the public site (style.css):
      <span class="media-frame media-frame--circle [is-empty]">

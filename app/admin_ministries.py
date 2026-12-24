@@ -75,7 +75,7 @@ def _render_form(form, ministry):
 def ministries_list():
     ministries = _ordered()
     # Active members who picked this ministry at registration (Member.
-    # ministry_id) — shown as a roster link per row so an admin can see
+    # ministry_id), shown as a roster link per row so an admin can see
     # who to reach out to without leaving this page.
     member_counts = {}
     if ministries:

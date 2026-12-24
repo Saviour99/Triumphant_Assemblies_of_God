@@ -233,7 +233,9 @@ def test_about_hides_section_when_empty(ex_app):
     assert r.status_code == 200
     assert b'Church executives' not in r.data
     assert b'executives.css' not in r.data
-    assert b'Our leadership team' in r.data  # board block untouched
+    # Leadership team is its own data-driven section (tests/test_leadership.py)
+    # and is likewise hidden when no member rows exist.
+    assert b'Our leadership team' not in r.data
 
 
 def test_about_shows_published_only_in_order(ex_app):
@@ -245,7 +247,6 @@ def test_about_shows_published_only_in_order(ex_app):
     assert b'Church executives' in page
     assert b'Test Hidden' not in page
     assert page.index(b'Test First') < page.index(b'Test Second')
-    assert page.index(b'Our leadership team') < page.index(b'Church executives')
     assert b'uploads/executives/' in page
     assert b'>TS<' in page  # monogram for the no-photo entry
 

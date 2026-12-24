@@ -157,13 +157,21 @@ def test_png_keeps_transparency_and_name(tmp_path):
         assert out.getpixel((0, 0))[3] == 0
 
 
-def test_new_upload_opaque_photo_png_becomes_jpeg(tmp_path):
+def test_new_upload_png_and_jpeg_become_webp(tmp_path):
     p = str(tmp_path / 'abc_upload.png')
     _noise_image(1600, 1200).save(p, compress_level=0)
     res = media.compress_image(p, allow_format_change=True)
-    assert res.replaced and res.new_path == str(tmp_path / 'abc_upload.jpg')
+    assert res.replaced and res.new_path == str(tmp_path / 'abc_upload.webp')
     assert not os.path.exists(p) and os.path.exists(res.new_path)
-    # Existing files (CLI) never change name.
+    with Image.open(res.new_path) as im:
+        assert im.format == 'WEBP'
+
+    j = _write_jpeg(str(tmp_path / 'xyz_upload.jpg'), 1600, 1200)
+    res = media.compress_image(j, allow_format_change=True)
+    assert res.replaced and res.new_path == str(tmp_path / 'xyz_upload.webp')
+    assert not os.path.exists(j) and os.path.exists(res.new_path)
+
+    # Existing files (CLI) never change name/format.
     q = str(tmp_path / 'site.png')
     _noise_image(1600, 1200).save(q, compress_level=0)
     res = media.compress_image(q)
@@ -484,11 +492,11 @@ def test_public_process_uploaded_image_api(media_app, tmp_path):
     p = str(tmp_path / 'u_photo.png')
     _noise_image(1600, 1200).save(p, compress_level=0)
     out = media.process_uploaded_image(p, kind='avatar')
-    assert out == str(tmp_path / 'u_photo.jpg') and os.path.exists(out)
+    assert out == str(tmp_path / 'u_photo.webp') and os.path.exists(out)
     with Image.open(out) as im:
         assert max(im.size) == 512
     q = _write_jpeg(str(tmp_path / 'g.jpg'), 2500, 1000)
-    assert media.process_uploaded_image(q, kind='gallery') == q
+    assert media.process_uploaded_image(q, kind='gallery') == str(tmp_path / 'g.webp')
     media_app.config['MEDIA_COMPRESS_ENABLED'] = False
     r = _write_jpeg(str(tmp_path / 'h.jpg'), 2500, 1000)
     assert media.process_uploaded_image(r) == r

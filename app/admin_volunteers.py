@@ -2,7 +2,7 @@
 Admin dashboard: volunteer applications (People > Volunteer applications).
 
 Read-only view of what the public /volunteer form collects, plus a simple
-triage status (new -> contacted -> archived, or back) — same shape as
+triage status (new -> contacted -> archived, or back), same shape as
 Testimony moderation in app/admin_manage.py, just without the
 approve/reject content-visibility angle (nothing here is ever shown on
 the public site). The applicant's own data (name, email, phone, ministry,

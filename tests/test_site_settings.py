@@ -1,6 +1,6 @@
 """
-Site settings (/admin/site-settings): developer/pastor-only editing of the
-public contact details, service times and social links; values flow to the
+Site settings (/admin/site-settings): developer-only editing of the public
+contact details, service times and social links; values flow to the
 footer, contact page and JSON-LD; empty table renders the shipped defaults.
 """
 import json
@@ -71,9 +71,8 @@ def test_empty_table_renders_defaults(client):
     assert 'www.facebook.com"' not in contact  # no placeholder social links
 
 
-@pytest.mark.parametrize('role', ['developer', 'pastor'])
-def test_developer_and_pastor_can_edit(client, db, role):
-    _login(client, _account(db, role))
+def test_developer_can_edit(client, db):
+    _login(client, _account(db, 'developer'))
     assert client.get(URL).status_code == 200
     resp = client.post(URL, data=_form_data(phone='024 123 4567', social_facebook='https://www.facebook.com/tagaccra'))
     assert resp.status_code == 302
@@ -82,11 +81,12 @@ def test_developer_and_pastor_can_edit(client, db, role):
     log = SiteSettingsLog.query.one()
     assert 'Phone' in log.changed_fields and 'Facebook' in log.changed_fields
     page = client.get(URL).get_data(as_text=True)
-    assert 'Recent changes' in page and f'T{role}' in page
+    assert 'Recent changes' in page and 'Tdeveloper' in page
 
 
-def test_admin_role_forbidden_even_with_all_sections(client, db):
-    _login(client, _account(db, 'admin', permissions_all=True))
+@pytest.mark.parametrize('role', ['admin', 'pastor'])
+def test_other_roles_forbidden_even_with_all_sections(client, db, role):
+    _login(client, _account(db, role, permissions_all=True))
     assert client.get(URL).status_code == 403
     assert client.post(URL, data=_form_data(phone='024 123 4567')).status_code == 403
     assert SiteSetting.query.count() == 0
@@ -100,7 +100,7 @@ def test_anonymous_redirected_to_login(client):
 
 
 def test_phone_change_appears_everywhere(client, db):
-    _login(client, _account(db, 'pastor'))
+    _login(client, _account(db, 'developer'))
     client.post(URL, data=_form_data(phone='+233 24 123 4567', whatsapp='0241234567'))
     for path in ('/', '/contact'):
         html = client.get(path).get_data(as_text=True)
@@ -145,7 +145,7 @@ def test_service_times_and_socials_render(client, db):
     ('name', 'x' * 151),
 ])
 def test_invalid_values_rejected(client, db, field, value):
-    _login(client, _account(db, 'pastor'))
+    _login(client, _account(db, 'developer'))
     resp = client.post(URL, data=_form_data(**{field: value}))
     assert resp.status_code == 200
     assert 'Please fix the highlighted fields' in resp.get_data(as_text=True)
@@ -153,7 +153,7 @@ def test_invalid_values_rejected(client, db, field, value):
 
 
 def test_values_are_escaped(client, db):
-    _login(client, _account(db, 'pastor'))
+    _login(client, _account(db, 'developer'))
     client.post(URL, data=_form_data(footer_about='Love & "Purpose" </script><b>x</b>',
                                      tagline='A & B'))
     html = client.get('/').get_data(as_text=True)

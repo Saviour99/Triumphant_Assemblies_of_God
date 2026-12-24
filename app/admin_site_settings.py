@@ -1,8 +1,8 @@
 """
-Admin: Site settings — the church's public contact details, service times,
+Admin: Site settings. The church's public contact details, service times,
 social links and other general information shown across the public site.
 
-Only the developer and pastor roles may open this page (an 'admin' account
+Only the developer role may open this page (an 'admin' or 'pastor' account
 gets 403 even with every section permission). Routes register on `admin_bp`;
 imported at the bottom of app/admin.py. Storage/caching lives in
 app/site_settings.py.
@@ -20,7 +20,7 @@ from app.models import SiteSettingsLog
 from app import site_settings as ss
 from app.utils import sanitize_text
 
-SETTINGS_ROLES = ('developer', 'pastor')
+SETTINGS_ROLES = ('developer',)
 
 def _clean(value, multiline=False):
     """Trim, drop HTML tags and control characters; single-line fields also

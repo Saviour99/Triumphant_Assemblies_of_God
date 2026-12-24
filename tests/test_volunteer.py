@@ -19,7 +19,7 @@ PASSWORD = 'Secret123!'
 
 @pytest.fixture(autouse=True)
 def _skip_email_deliverability_check():
-    """validate_email() does a real MX/A DNS lookup (app/utils.py) — fine
+    """validate_email() does a real MX/A DNS lookup (app/utils.py); fine
     in production, a flaky/offline dependency in a test run. Keep syntax
     checking (so 'not-an-email' still fails) but drop check_deliverability,
     same workaround as tests/test_ebook_purchases.py's
@@ -184,14 +184,39 @@ def test_submit_rejects_invalid_email(client, db):
     assert VolunteerApplication.query.count() == 0
 
 
-def test_submit_optional_fields_can_be_blank(client, db):
-    data = dict(FORM_DATA, phone='', availability_note='', message='')
+def test_submit_message_can_be_blank(client, db):
+    """'message' ("anything else you'd like us to know") is the only
+    genuinely optional field on this form: phone, ministry and
+    availability_note are all required (see the tests below)."""
+    data = dict(FORM_DATA, message='')
     r = client.post('/api/volunteer-form', data=json.dumps(data), content_type='application/json')
     assert r.status_code == 201
     app_row = VolunteerApplication.query.one()
-    assert app_row.phone is None
-    assert app_row.availability_note is None
     assert app_row.message is None
+
+
+def test_submit_rejects_missing_phone(client, db):
+    data = dict(FORM_DATA, phone='')
+    r = client.post('/api/volunteer-form', data=json.dumps(data), content_type='application/json')
+    assert r.status_code == 400
+    assert r.get_json()['field'] == 'phone'
+    assert VolunteerApplication.query.count() == 0
+
+
+def test_submit_rejects_missing_ministry(client, db):
+    data = dict(FORM_DATA, ministry='')
+    r = client.post('/api/volunteer-form', data=json.dumps(data), content_type='application/json')
+    assert r.status_code == 400
+    assert r.get_json()['field'] == 'ministry'
+    assert VolunteerApplication.query.count() == 0
+
+
+def test_submit_rejects_missing_availability(client, db):
+    data = dict(FORM_DATA, availability_note='')
+    r = client.post('/api/volunteer-form', data=json.dumps(data), content_type='application/json')
+    assert r.status_code == 400
+    assert r.get_json()['field'] == 'availability_note'
+    assert VolunteerApplication.query.count() == 0
 
 
 # ============ Admin: permissions ============

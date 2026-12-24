@@ -35,7 +35,7 @@ def phone_e164(raw):
 
 
 def phone_tel(raw):
-    """Value for a tel: link — E.164 if it parses, else the typed digits
+    """Value for a tel: link. E.164 if it parses, else the typed digits
     (keeping a leading +). '' if there's nothing dialable."""
     e164 = normalize_phone(raw)
     if e164:
@@ -48,7 +48,7 @@ def phone_tel(raw):
 
 
 def phone_wa(raw):
-    """wa.me link digits (country code, no +) — only for numbers that parse."""
+    """wa.me link digits (country code, no +); only for numbers that parse."""
     e164 = normalize_phone(raw)
     return e164[1:] if e164 else ''
 

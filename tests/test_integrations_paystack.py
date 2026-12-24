@@ -227,7 +227,7 @@ def test_payment_alert_webhook_first_then_verify(app, dev):
 
 def test_registration_alert_sent_once(app):
     c = app.test_client()
-    form = {'full_name': 'Kofi Boateng', 'email': 'kofi@example.com', 'phone': '',
+    form = {'full_name': 'Kofi Boateng', 'email': 'kofi@example.com', 'phone': '0244123458',
             'password': 'Str0ng!Passw0rd', 'confirm_password': 'Str0ng!Passw0rd'}
     with mock.patch('app.email_utils.notify_church') as notify, \
             mock.patch('wtforms.validators.Email.__call__', return_value=None):
@@ -243,7 +243,7 @@ def test_registration_alert_sent_once(app):
 
 
 def test_registration_alert_failure_never_breaks_register(app):
-    form = {'full_name': 'Esi Owusu', 'email': 'esi@example.com', 'phone': '',
+    form = {'full_name': 'Esi Owusu', 'email': 'esi@example.com', 'phone': '0241234567',
             'password': 'Str0ng!Passw0rd', 'confirm_password': 'Str0ng!Passw0rd'}
     with mock.patch('app.email_utils.notify_church', side_effect=RuntimeError('boom')), \
             mock.patch('wtforms.validators.Email.__call__', return_value=None):

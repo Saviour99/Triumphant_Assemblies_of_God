@@ -1,6 +1,6 @@
 """
 Transactional email tests (app/email_utils.py + app/resend_client.py).
-Self-contained SQLite app; every HTTP call is mocked — no network.
+Self-contained SQLite app; every HTTP call is mocked, no network.
 """
 import logging
 import threading
@@ -248,7 +248,7 @@ def test_contact_form_returns_without_waiting_on_slow_send(resend_on):
         release.wait(5)
         raise requests.Timeout('t')
 
-    body = {'name': 'Kofi', 'email': 'kofi@church.example.org', 'phone': '',
+    body = {'name': 'Kofi', 'email': 'kofi@church.example.org', 'phone': '050 111 6130',
             'subject': 'Hello', 'message': 'A message to the church office.'}
     with mock.patch('app.routes.validate_email', return_value=True), \
             mock.patch('requests.request', side_effect=slow) as req:

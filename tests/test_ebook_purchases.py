@@ -193,7 +193,7 @@ def test_purchase_init_rejects_free_ebook(app, client, db):
 
 def test_purchase_init_without_keys_returns_503(app, client, db, monkeypatch):
     ebook = _paid_ebook(db)
-    # This dev environment's .env may already provide real Paystack keys —
+    # This dev environment's .env may already provide real Paystack keys:
     # app/integrations.py::_env_value() falls back to os.getenv() whenever
     # app.config is blank, so both have to be cleared to test the
     # "not configured yet" path on purpose (same as
@@ -338,7 +338,7 @@ def test_duplicate_webhook_delivery_for_ebook_purchase_is_idempotent(app, client
 
 def test_free_ebook_downloadable_by_anyone(app, client, db):
     ebook = _free_ebook(db)
-    # No file on disk is needed to prove the *gate* passes — a 404 from
+    # No file on disk is needed to prove the *gate* passes: a 404 from
     # send_from_directory (missing file) is a different failure than the
     # 403 the gate itself would raise, so assert it's not 403.
     r = client.get(f'/ebooks/{ebook.id}/download')
@@ -450,11 +450,11 @@ def test_category_page_renders_for_guest_member_and_after_purchase(app, client, 
     """Regression coverage for two real bugs found while building this:
     (1) _ebook_card.html's macro needs `with context` to see current_user
         at all (it's imported, so Jinja hides the caller's context by
-        default) — without it every page with a paid, unpurchased book
+        default), without it every page with a paid, unpurchased book
         500s for a guest.
     (2) get_ebooks_by_category() is cache.memoize()'d (the cached Ebook
         ORM objects live across requests), so its query needs
-        joinedload(category_ref) — otherwise the *second* request to hit
+        joinedload(category_ref); otherwise the *second* request to hit
         the warm cache raises DetachedInstanceError the moment the
         template touches e.category_ref (its DB session is long gone).
     Hitting the page twice, and as both a guest and a member, is exactly

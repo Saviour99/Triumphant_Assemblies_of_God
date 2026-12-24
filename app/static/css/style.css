@@ -4,6 +4,11 @@
    Fonts: Cormorant Garamond (headings), Nunito (body)
    ============================================ */
 
+/* A <picture> wrapping an <img> (added for WebP sources) must never change
+   layout: display: contents removes the wrapper's own box so every
+   existing img selector/grid/flex rule still targets the img directly. */
+picture { display: contents; }
+
 :root {
     --gold: #C8973A;
     --gold-dark: #A67C2E;
@@ -180,7 +185,7 @@ a:hover {
 }
 
 /* Keep the full nav + Give Online button from overflowing the viewport on
-   laptop-width screens (e.g. a 13" MacBook) — smaller text/spacing here
+   laptop-width screens (e.g. a 13" MacBook): smaller text/spacing here
    only, so it doesn't affect buttons used elsewhere on the site. */
 .navbar .btn-gold {
     padding: 0.5rem 1.1rem;
@@ -746,8 +751,8 @@ textarea.form-control {
 
 .footer-newsletter input {
     /* Fixed 65% share on wide screens (see .btn-gold-sm's matching 35%)
-       instead of flex:1 — flex:1 let the button's own content size push
-       the input much narrower than intended on very wide screens. */
+       instead of flex:1, since flex:1 let the button's own content size
+       push the input much narrower than intended on very wide screens. */
     flex: 0 0 65%;
     min-width: 0;
     padding: 12px 16px;
@@ -780,9 +785,9 @@ textarea.form-control {
 /* The footer's newsletter column is only ~1/4 of the (max 1320px)
    container, so an input + "Subscribe" button side by side gets crushed
    on laptop-width screens (a 13" MacBook and anything narrower than a
-   large desktop). Stack them instead — input on top, button below, a
-   small gap between — and only go side-by-side (matching the homepage's
-   own newsletter section) once there's genuinely enough room. */
+   large desktop). Stack them instead: input on top, button below, with a
+   small gap between. Only go side-by-side (matching the homepage's own
+   newsletter section) once there's genuinely enough room. */
 @media (max-width: 1399.98px) {
     .footer-newsletter {
         flex-direction: column;
@@ -1732,7 +1737,7 @@ section { padding: 100px 0; }
     margin-bottom: 2rem;
 }
 
-/* E-book reading list cards — a small cover thumbnail (or a themed
+/* E-book reading list cards: a small cover thumbnail (or a themed
    placeholder when the admin hasn't uploaded one) sits beside the title/
    author/summary/download, so the list reads like a bookshelf rather than
    a plain text list. */
@@ -2258,6 +2263,19 @@ section { padding: 100px 0; }
 
 .leader-block:hover .lb-photo img {
     transform: scale(1.04);
+}
+
+.lb-photo-mono {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--royal-blue);
+    color: var(--gold);
+    font-family: var(--f-display);
+    font-size: 3.5rem;
+    font-weight: 600;
 }
 
 .lb-photo-overlay {
@@ -3349,16 +3367,22 @@ section { padding: var(--section-y) 0; }
     font-size: 1.45rem;
     letter-spacing: 0.01em;
     color: #fff;
+    white-space: nowrap;
 }
 .navbar .brand-text small {
     display: block;
     margin-top: 0.3rem;
     font-family: var(--f-text);
     font-size: 0.72rem;
-    letter-spacing: 0.08em;
+    /* Wider letter-tracking than the 0.08em used elsewhere, so this line
+       reads closer to the same width as "Triumphant" above it, spread
+       evenly across every letter rather than stretched/justified, which
+       left only the two word-gaps doing all the work and looked uneven. */
+    letter-spacing: 0.20em;
     text-transform: none;
     color: var(--gold-soft);
     opacity: 1;
+    white-space: nowrap;
 }
 .navbar-nav .nav-link {
     font-family: var(--f-text);
@@ -3958,7 +3982,7 @@ section { padding: var(--section-y) 0; }
 .form-control-custom { border-width: 1px !important; border-color: rgba(13,43,107,0.25) !important; border-radius: var(--radius-s) !important; }
 /* Both form-control-custom and prayer-form-control set their own
    !important border, which would otherwise hide Bootstrap's .is-invalid
-   border entirely — client-side validation (static/js/main.js) toggles
+   border entirely. Client-side validation (static/js/main.js) toggles
    this class on the Contact/Prayer/Volunteer forms' fields. */
 .form-control-custom.is-invalid { border-color: #B42318 !important; }
 .prayer-form-control.is-invalid { border-color: #ff9f9f !important; }
@@ -4077,12 +4101,15 @@ section { padding: var(--section-y) 0; }
 .site-footer .footer-brand { display: inline-flex; align-items: center; gap: 0.6rem; margin-bottom: 1.1rem; }
 .site-footer .footer-brand .brand-icon { margin: 0; }
 .site-footer .footer-brand img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; display: block; }
-/* The AG shield badge isn't a circular medallion like the crest beside it —
+/* The AG shield badge isn't a circular medallion like the crest beside it;
    cropping it to a circle cut off its banner and corners. Show it whole. */
 .site-footer .footer-brand img.brand-icon-shield { width: 48px; height: 48px; border-radius: 0; object-fit: contain; }
 .site-footer .footer-brand .brand-text { line-height: 1; margin-left: 0.25rem; }
-.site-footer .footer-brand .brand-text strong { display: block; font-family: var(--f-display); font-weight: 600; font-size: 1.4rem; color: #fff; letter-spacing: 0.01em; }
-.site-footer .footer-brand .brand-text small { display: block; margin-top: 0.3rem; font-family: var(--f-text); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: none; color: var(--gold-soft); opacity: 1; }
+.site-footer .footer-brand .brand-text strong { display: block; font-family: var(--f-display); font-weight: 600; font-size: 1.4rem; color: #fff; letter-spacing: 0.01em; white-space: nowrap; }
+/* Wider letter-tracking (vs. the base 0.08em) so "Assemblies of God" reads
+   closer to the same width as "Triumphant" above it, same treatment as
+   the navbar brand. */
+.site-footer .footer-brand .brand-text small { display: block; margin-top: 0.3rem; font-family: var(--f-text); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: none; color: var(--gold-soft); opacity: 1; white-space: nowrap; }
 .site-footer .footer-about { font-size: 0.93rem; color: rgba(255,255,255,0.72); line-height: 1.65; max-width: 30ch; margin-bottom: 1.25rem; }
 
 .footer-social { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -4291,7 +4318,7 @@ section { padding: var(--section-y) 0; }
 }
 
 /* ==========================================================================
-   Media frames — every uploaded / admin-managed image sits inside a fixed,
+   Media frames: every uploaded / admin-managed image sits inside a fixed,
    intentional shape and is clipped to it, whatever its size or aspect.
    Markup:
      <div class="media-frame media-frame--circle [is-empty]">

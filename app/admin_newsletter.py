@@ -67,7 +67,7 @@ class NewsletterForm(FlaskForm):
     cta_label = StringField('Button label', validators=[Optional(), Length(max=40)])
     cta_url = StringField('Button link', validators=[Optional(), Length(max=500), _http_url])
     # Optional PDF the email links to (Resend Broadcasts can't carry a real
-    # attachment — see NewsletterCampaign.pdf_attachment_path). Extension is
+    # attachment; see NewsletterCampaign.pdf_attachment_path). Extension is
     # just a first filter; the actual content is checked by magic bytes in
     # _compose (is_valid_pdf_file), same as the e-book PDF upload.
     pdf = FileField(
@@ -116,7 +116,7 @@ def _render(campaign, mode):
 def _render_form(form, campaign=None):
     """Preview of whatever is currently in the form (valid or not). The PDF
     field is never obj-populated (file inputs never are), so an existing
-    attachment is shown from `campaign` — the just-saved-draft case on this
+    attachment is shown from `campaign`; the just-saved-draft case on this
     same request isn't reflected until the next render, same as every other
     field here."""
     return render_email(
@@ -130,10 +130,10 @@ def _render_form(form, campaign=None):
 # ============ PDF ATTACHMENT ============
 
 def _save_newsletter_pdf(file_storage):
-    """Same storage convention as app/admin.py::_save_ebook_file — a
+    """Same storage convention as app/admin.py::_save_ebook_file: a
     random prefix so two admins' same-named uploads never collide, kept
     under app/static/uploads/newsletter/ (git-ignored, served by Flask's
-    static route, no auth needed — these go out in a public email anyway)."""
+    static route, no auth needed, since these go out in a public email anyway)."""
     filename = secure_filename(file_storage.filename)
     stored_name = f"{uuid.uuid4().hex}_{filename}"
     dest_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'newsletter')
@@ -336,7 +336,7 @@ def newsletter_detail(campaign_id):
 @permission_required('newsletter')
 def newsletter_test(campaign_id):
     """Sends this newsletter's HTML to the logged-in admin only, as a plain
-    Resend email (POST /emails) — no broadcast is created."""
+    Resend email (POST /emails); no broadcast is created."""
     campaign = _get_or_404(campaign_id)
     back = redirect(url_for('admin.newsletter_detail', campaign_id=campaign.id))
     if not provider.is_configured():
@@ -446,7 +446,7 @@ def newsletter_send(campaign_id):
     sync = None
     try:
         # A previous attempt may have failed *after* Resend accepted the
-        # send (e.g. a timeout on the response) — check before sending again.
+        # send (e.g. a timeout on the response); check before sending again.
         if campaign.provider_message_id:
             existing = provider.get_broadcast(campaign.provider_message_id)
             if provider.broadcast_was_sent(existing):

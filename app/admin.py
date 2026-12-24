@@ -38,7 +38,9 @@ from app.utils import (
     get_ebooks_by_category, smart_title_case, smart_name_case, validate_email
 )
 
-admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
+# url_prefix is set at registration time (app/__init__.py), from
+# config.ADMIN_URL_PREFIX, not hardcoded here.
+admin_bp = Blueprint('admin', __name__)
 
 RESET_SALT = 'admin-password-reset'
 RESET_TOKEN_MAX_AGE = 1800  # seconds (30 minutes)
@@ -145,8 +147,8 @@ def profile():
 
 
 # ============ ACCOUNT MANAGEMENT (developer-only) ============
-# The developer is the sole party who can reset another admin's password —
-# if the admin forgets theirs or it needs to change, the developer does it
+# The developer is the sole party who can reset another admin's password.
+# If the admin forgets theirs or it needs to change, the developer does it
 # here rather than the admin self-servicing it.
 
 @admin_bp.route('/accounts')
@@ -289,10 +291,10 @@ def _permission_cache_key(prefix):
 
 def _recent_activity_feed(limit=5):
     """Merges the most-recent activity across every section the current
-    admin can see — Member registrations, ContactMessage submissions,
+    admin can see (Member registrations, ContactMessage submissions,
     PrayerRequest submissions, VolunteerApplication signups,
-    NewsletterSubscriber signups, and completed EbookPurchases — into one
-    reverse-chronological feed of at most `limit` items TOTAL — mirrors the
+    NewsletterSubscriber signups, and completed EbookPurchases) into one
+    reverse-chronological feed of at most `limit` items TOTAL, mirroring the
     existing 5-item convention used by every other dashboard panel.
     Normalized into a flat {type, id, title, detail} shape consumed
     identically by the server-rendered dashboard template and the
@@ -394,7 +396,7 @@ def dashboard():
     recent_donations = _recent_donations(limit=5)
 
     # Login-audit visibility is developer-only (see class docstring on
-    # AdminLoginLog) — plain admins don't see who logged in when.
+    # AdminLoginLog); plain admins don't see who logged in when.
     recent_logins = None
     if current_user.role == 'developer':
         recent_logins = AdminLoginLog.query.order_by(AdminLoginLog.login_at.desc()).limit(5).all()
@@ -416,14 +418,14 @@ def dashboard():
 @cache.cached(timeout=5, key_prefix=_permission_cache_key('recent-activity'))
 def recent_activity():
     """Polled by the dashboard every 5s (see admin.js) so new donations,
-    registrations, and contact messages show up without a manual refresh —
+    registrations, and contact messages show up without a manual refresh,
     regardless of whether a donation was completed via the client-side
     verify call or the Paystack webhook. Cached for 5s (matching the poll
     interval) via the same Flask-Caching/Redis `cache` object already used
     by /api/chart-data, so N concurrent admin tabs/sessions polling this
     endpoint cause at most one DB round-trip per 5s window instead of N.
     This is a deliberate tradeoff of up to ~5s staleness for materially
-    less DB load under concurrent admin sessions — chosen over WebSockets
+    less DB load under concurrent admin sessions, chosen over WebSockets
     (which would need a new Flask-SocketIO dependency, a gunicorn
     worker-class change, and Redis message-queue wiring across the 4
     gunicorn workers) since this is a single-developer project and the
@@ -453,7 +455,7 @@ def recent_activity():
 @admin_bp.route('/login-history')
 @developer_required
 def login_history():
-    """Login audit trail — the dashboard panel only shows the latest 5;
+    """Login audit trail: the dashboard panel only shows the latest 5;
     this shows every sign-in, 25 per page."""
     pagination = _paginate(AdminLoginLog.query.order_by(AdminLoginLog.login_at.desc()))
     return render_template('admin/login_history.html', logins=pagination.items, pagination=pagination)
@@ -484,7 +486,7 @@ def _recent_donations(limit=5):
 def _donation_trend_series():
     # Donation Trend: daily totals for a rolling 30-day window, zero-filled
     # so a day with no completed donations shows as an explicit dip to ₵0
-    # rather than being skipped — that's what makes the line read as a
+    # rather than being skipped; that's what makes the line read as a
     # real day-to-day wave instead of a sparse, misleading one.
     window_start = date.today() - timedelta(days=29)  # 30 calendar days inclusive of today
     window_start_dt = datetime.combine(window_start, datetime.min.time())
@@ -511,7 +513,7 @@ def _donation_trend_series():
 
 def _member_growth_series():
     # Member Growth: cumulative running total of all-time registrations by
-    # month, so the line is always non-decreasing (accumulated in Python —
+    # month, so the line is always non-decreasing (accumulated in Python;
     # at most a few dozen months, no need for a SQL window function).
     member_growth_rows = db.session.query(
         func.date_format(Member.created_at, '%Y-%m').label('month'),
@@ -614,7 +616,7 @@ def member_edit(member_id):
 @admin_bp.route('/members/<int:member_id>/delete', methods=['POST'])
 @permission_required('members')
 def member_delete(member_id):
-    """Soft delete only — never a hard DELETE, per the data-safety rule."""
+    """Soft delete only, never a hard DELETE, per the data-safety rule."""
     member = Member.query.get_or_404(member_id)
     member.is_active_member = False
     db.session.commit()
@@ -702,7 +704,7 @@ def audio_sermon_add():
         audio_file = form.audio_file.data
 
         # FileAllowed only checks the filename extension, which can be
-        # spoofed by renaming an arbitrary file — verify the actual file
+        # spoofed by renaming an arbitrary file; verify the actual file
         # content looks like real MP3/MP4 audio before accepting it.
         if not is_valid_audio_file(audio_file):
             flash('That file does not look like a valid audio file.', 'danger')
@@ -815,7 +817,7 @@ def devotion_add():
         try:
             db.session.commit()
         except IntegrityError:
-            # devotion_date is DB-level UNIQUE — this only fires if another
+            # devotion_date is DB-level UNIQUE; this only fires if another
             # admin's request won the race between our "already posted?"
             # check above and this commit (e.g. two admins submitting the
             # form for today within moments of each other).
@@ -827,8 +829,8 @@ def devotion_add():
             )
             return redirect(url_for('admin.devotions_list'))
 
-        # Keep only the latest MAX_DEVOTIONS rows — single bounded DELETE,
-        # never a TRUNCATE, per the data-safety rule.
+        # Keep only the latest MAX_DEVOTIONS rows: a single bounded DELETE,
+        # never a whole-table wipe, per the data-safety rule.
         max_devotions = current_app.config.get('MAX_DEVOTIONS', 60)
         total = Devotion.query.count()
         if total > max_devotions:
@@ -853,7 +855,7 @@ def devotion_add():
 @permission_required('devotions')
 def devotion_edit(devotion_id):
     """Fix a typo/mistake in an already-posted devotion. The date is never
-    editable here either — same rule as when it's first created."""
+    editable here either, same rule as when it's first created."""
     devotion = Devotion.query.get_or_404(devotion_id)
     form = DevotionForm(obj=devotion)
     if form.validate_on_submit():
@@ -950,7 +952,7 @@ def _apply_ebook_pricing(ebook, form):
     """Shared is_free/price_ghs handling for add + edit. Returns an error
     message (and leaves `ebook` unchanged) if a paid book has no price;
     None on success. Manual check rather than a WTForms cross-field
-    validator — same convention as MinistryForm's post-submit checks."""
+    validator, same convention as MinistryForm's post-submit checks."""
     ebook.is_free = bool(form.is_free.data)
     if ebook.is_free:
         ebook.price_ghs = None
@@ -1009,7 +1011,7 @@ def ebook_edit(ebook_id):
     form = EbookForm(obj=ebook)
     form.category_id.choices = _active_category_choices()
     if ebook.category_id and ebook.category_id not in dict(form.category_id.choices):
-        # The book's own (deactivated) category — keep it selectable so
+        # The book's own (deactivated) category: keep it selectable so
         # editing doesn't silently reassign it.
         form.category_id.choices.append((ebook.category_id, f'{ebook.category_ref.name} (inactive)'))
     old_category_slug = ebook.category_ref.slug if ebook.category_ref else None
@@ -1055,7 +1057,7 @@ def ebook_edit(ebook_id):
 def ebook_delete(ebook_id):
     ebook = Ebook.query.get_or_404(ebook_id)
     # A paid ebook with purchase history is referenced by ebook_purchases
-    # (FK), so it's never hard-deleted — same rule as a Member with
+    # (FK), so it's never hard-deleted, same rule as a Member with
     # donation history (CLAUDE.md data-safety: soft-delete anything that
     # might be referenced elsewhere). Unpublish it instead by clearing the
     # file, or mark it free, rather than deleting the row.
@@ -1093,7 +1095,7 @@ def giving_list():
     donations = pagination.items
 
     # Per-type breakdown of money actually received (completed only),
-    # regardless of whatever filter is currently applied above — this is
+    # regardless of whatever filter is currently applied above. This is
     # the "how much has gone to Tithe / Offering / Missions" overview.
     type_totals = dict(
         db.session.query(Giving.giving_type, func.sum(Giving.amount))
@@ -1116,7 +1118,7 @@ def giving_list():
 
 
 # ============ PRAYER REQUESTS / CONTACT MESSAGES / NEWSLETTER ============
-# These started as read-only views of what the public site collects —
+# These started as read-only views of what the public site collects;
 # is_handled/delete below closed the gap (nothing to triage or clear out).
 
 def _handled_filter(query, model):
@@ -1212,7 +1214,7 @@ def newsletter_subscriber_add():
             flash(f'Added {email} to the newsletter list.', 'success')
         except IntegrityError:
             # Two admins adding the same email at once raced past the
-            # check above — newsletter_subscribers.email is DB-UNIQUE, the
+            # check above; newsletter_subscribers.email is DB-UNIQUE, the
             # real guardrail (same pattern as devotion_add's race guard).
             db.session.rollback()
             flash('That email is already subscribed.', 'danger')
@@ -1234,12 +1236,13 @@ def newsletter_subscriber_delete(subscriber_id):
 # exists. Keep this at the bottom of the file.
 from app import admin_manage  # noqa: E402,F401
 from app import admin_newsletter  # noqa: E402,F401  (newsletter compose/send via Resend)
-from app import admin_site_settings  # noqa: E402,F401  (developer/pastor: public site info)
+from app import admin_site_settings  # noqa: E402,F401  (developer-only: public site info)
 from app import admin_hero_images  # noqa: E402,F401  (developer only: hero/banner background images)
 from app import admin_integrations  # noqa: E402,F401  (developer only: Resend/email credentials)
 from app import admin_phone_numbers  # noqa: E402,F401  (Messages > Phone numbers + CSV)
 from app import admin_member_import  # noqa: E402,F401  (Members > Import members from CSV/XLSX)
 from app import admin_executives  # noqa: E402,F401  (Content > Executives, About page profiles)
+from app import admin_leadership  # noqa: E402,F401  (developer + pastor only: About page leadership board)
 from app import admin_ministries  # noqa: E402,F401  (Content > Ministries, public /ministries page)
 from app import admin_gallery  # noqa: E402,F401  (Content > Gallery: photos + videos, every admin)
 from app import admin_ebook_categories  # noqa: E402,F401  (E-books > Manage categories)

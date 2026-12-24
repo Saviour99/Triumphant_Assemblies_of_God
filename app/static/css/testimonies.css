@@ -1,11 +1,11 @@
 /* ==========================================================================
-   Testimonies — cards, blog rail, share form.
+   Testimonies: cards, blog rail, share form.
    Used by public/blog.html (rail), public/blog_testimonies.html (grid +
    share form) and public/blog_search.html. Builds on the tokens defined in
    style.css (--royal, --gold, --gold-ink, --ink, --line, --f-display ...).
    One bold element: the gold Bodoni quote mark in the card's top corner.
    Motion: a single quiet reveal (fade + 10px rise, staggered) driven by
-   testimonies.js — off entirely under prefers-reduced-motion.
+   testimonies.js, off entirely under prefers-reduced-motion.
    ========================================================================== */
 
 /* ---------- Card ---------- */
@@ -42,7 +42,7 @@
 }
 
 /* Initials monogram (no photo / missing file). Display is controlled by
-   .media-frame.is-empty — don't set it here. */
+   .media-frame.is-empty, so don't set it here. */
 .tm-card__mono {
     background: var(--royal, #0D2B6B);
     color: var(--gold-soft, #E3C27F);

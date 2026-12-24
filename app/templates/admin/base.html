@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
     {% block extra_css %}{% endblock %}
 </head>
-<body class="admin-body">
+<body class="admin-body" data-chart-url="{{ url_for('admin.chart_data') }}" data-activity-url="{{ url_for('admin.recent_activity') }}">
 {%- set ep = request.endpoint or '' -%}
 {%- set perms = current_user.permission_list if (current_user.is_authenticated and current_user.permission_list is defined) else [] -%}
 <div class="admin-shell">
@@ -25,7 +25,7 @@
     <nav id="adminSidebar" class="admin-sidebar" aria-label="Admin">
         <div class="sidebar-brand">
             <a href="{{ url_for('admin.dashboard') }}">
-                <img src="{{ url_for('static', filename='img/logo3.jpg') }}" alt="" class="brand-logo">
+                <picture><source srcset="{{ url_for('static', filename='img/logo3.webp') }}" type="image/webp"><img src="{{ url_for('static', filename='img/logo3.jpg') }}" alt="" class="brand-logo"></picture>
                 <span class="brand-text">
                     <span class="brand-name">Triumphant AG</span>
                     <span class="brand-sub">Church admin</span>
@@ -43,7 +43,7 @@
                     {% if 'giving' in perms %}<li><a class="nav-link {% if ep == 'admin.giving_list' %}active{% endif %}" href="{{ url_for('admin.giving_list') }}" {% if ep == 'admin.giving_list' %}aria-current="page"{% endif %}><i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i> Giving</a></li>{% endif %}
                     {% if 'live_stream' in perms %}<li><a class="nav-link {% if ep == 'admin.live_stream' %}active{% endif %}" href="{{ url_for('admin.live_stream') }}" {% if ep == 'admin.live_stream' %}aria-current="page"{% endif %}><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> Live stream</a></li>{% endif %}
                     {# Role-gated, not a section permission: never grantable to 'admin' accounts. #}
-                    {% if current_user.is_authenticated and current_user.role in ('developer', 'pastor') %}<li><a class="nav-link {% if ep == 'admin.site_settings' %}active{% endif %}" href="{{ url_for('admin.site_settings') }}" {% if ep == 'admin.site_settings' %}aria-current="page"{% endif %}><i class="fa-solid fa-sliders" aria-hidden="true"></i> Site settings</a></li>{% endif %}
+                    {% if current_user.is_authenticated and current_user.role == 'developer' %}<li><a class="nav-link {% if ep == 'admin.site_settings' %}active{% endif %}" href="{{ url_for('admin.site_settings') }}" {% if ep == 'admin.site_settings' %}aria-current="page"{% endif %}><i class="fa-solid fa-sliders" aria-hidden="true"></i> Site settings</a></li>{% endif %}
                 </ul>
             </div>
 
@@ -75,6 +75,8 @@
                     {% if 'testimonies' in perms %}<li><a class="nav-link {% if 'testimon' in ep %}active{% endif %}" href="{{ url_for('admin.testimonies_list') }}" {% if 'testimon' in ep %}aria-current="page"{% endif %}><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> Testimonies{% set _tp = pending_testimony_count() %}{% if _tp %} <span class="badge rounded-pill text-bg-warning ms-auto" title="{{ _tp }} waiting for review"><span class="visually-hidden">, </span>{{ _tp }}<span class="visually-hidden"> waiting for review</span></span>{% endif %}</a></li>{% endif %}
                     {% if 'events' in perms %}<li><a class="nav-link {% if ep.startswith('admin.event') %}active{% endif %}" href="{{ url_for('admin.events_list') }}" {% if ep.startswith('admin.event') %}aria-current="page"{% endif %}><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Events</a></li>{% endif %}
                     {% if 'executives' in perms %}<li><a class="nav-link {% if ep.startswith('admin.executive') %}active{% endif %}" href="{{ url_for('admin.executives_list') }}" {% if ep.startswith('admin.executive') %}aria-current="page"{% endif %}><i class="fa-solid fa-user-tie" aria-hidden="true"></i> Executives</a></li>{% endif %}
+                    {# Role-gated, not a section permission: never grantable to 'admin' accounts. #}
+                    {% if current_user.is_authenticated and current_user.role in ('developer', 'pastor') %}<li><a class="nav-link {% if ep.startswith('admin.leadership') %}active{% endif %}" href="{{ url_for('admin.leadership_list') }}" {% if ep.startswith('admin.leadership') %}aria-current="page"{% endif %}><i class="fa-solid fa-user-group" aria-hidden="true"></i> Leadership team</a></li>{% endif %}
                     {% if 'ministries' in perms %}<li><a class="nav-link {% if ep.startswith('admin.ministr') %}active{% endif %}" href="{{ url_for('admin.ministries_list') }}" {% if ep.startswith('admin.ministr') %}aria-current="page"{% endif %}><i class="fa-solid fa-hands-holding-child" aria-hidden="true"></i> Ministries</a></li>{% endif %}
                     {# 'gallery' is always granted to every admin account (ALWAYS_GRANTED_SECTIONS). #}
                     {% if 'gallery' in perms %}<li><a class="nav-link {% if ep.startswith('admin.gallery') %}active{% endif %}" href="{{ url_for('admin.gallery_photos') }}" {% if ep.startswith('admin.gallery') %}aria-current="page"{% endif %}><i class="fa-solid fa-images" aria-hidden="true"></i> Gallery</a></li>{% endif %}

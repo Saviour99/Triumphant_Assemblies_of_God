@@ -3,7 +3,7 @@ Admin dashboard: account management (create / access / activate),
 testimonies manager and events manager.
 
 Routes register onto the existing `admin_bp` (endpoint names are
-`admin.<function>`, URLs under /admin) — this module is imported at the
+`admin.<function>`, URLs under /admin). This module is imported at the
 bottom of app/admin.py so the routes exist before the blueprint is
 registered. Kept in its own file so account-permission and content work
 doesn't collide with the auth/password code in app/admin.py.
@@ -151,7 +151,7 @@ def account_add():
             db.session.flush()  # need account.id for the log row
         except IntegrityError:
             # Two submissions for the same username/email raced past the
-            # check above — admins.username / admins.email are DB-UNIQUE,
+            # check above; admins.username / admins.email are DB-UNIQUE,
             # the real guardrail (same pattern as devotion_add's race
             # guard, and auth.register's email race fix).
             db.session.rollback()

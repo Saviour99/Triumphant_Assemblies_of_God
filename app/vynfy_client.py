@@ -1,5 +1,5 @@
 """
-Vynfy adapter — SMS / OTP phone verification for member registration.
+Vynfy adapter: SMS / OTP phone verification for member registration.
 NOT wired into the registration flow yet (the owner's registration fields
 are still pending), and feature-flagged off until an API key is saved.
 
@@ -173,7 +173,7 @@ def test_connection():
 
 def send_sms(phone_number, message, **options):
     """Send one plain SMS via Vynfy (POST /api/v1/send, the published send
-    path — see send_registration_otp, which already posts to the sibling
+    path; see send_registration_otp, which already posts to the sibling
     OTP path). Vynfy's reference doesn't publish this endpoint's exact body
     field names (see module docstring), so this uses the same
     'phone_number' key the confirmed OTP-generate call already uses, plus
@@ -182,7 +182,7 @@ def send_sms(phone_number, message, **options):
 
     Returns the parsed response body on success. Never raises anything
     other than VynfyError (VynfyNotConfigured when no key/base URL is
-    saved) — every error message is already key-redacted by _request().
+    saved); every error message is already key-redacted by _request().
     Callers that must not let a failure here break their own flow (the
     welcome SMS, the birthday job) should catch VynfyError themselves,
     the same way app/auth.py::_notify_new_member wraps notify_church()."""

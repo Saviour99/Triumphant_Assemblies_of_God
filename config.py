@@ -43,7 +43,7 @@ class Config:
     # Security
     FORCE_HTTPS = False
     # TRUST_PROXY=1: the app sits behind exactly one reverse proxy (nginx,
-    # a PaaS router, Cloudflare...) that sets X-Forwarded-For/-Proto —
+    # a PaaS router, Cloudflare...) that sets X-Forwarded-For/-Proto;
     # enables werkzeug's ProxyFix(x_for=1, x_proto=1). Leave off when
     # gunicorn is exposed directly, or clients could spoof their IP.
     TRUST_PROXY = _env_flag('TRUST_PROXY')
@@ -103,6 +103,15 @@ class Config:
     # Pagination
     ITEMS_PER_PAGE = 12
 
+    # Admin dashboard URL. Deliberately not "/admin" by default: a
+    # predictable path is the first thing a scanner/bot tries, even though
+    # robots.txt, noindex headers and login rate-limiting already make it
+    # unlisted and brute-force-resistant (this is one more layer, not a
+    # substitute for those). Set ADMIN_URL_PREFIX in .env to pick your own
+    # value (must start with "/", no trailing slash); TestingConfig below
+    # pins it back to "/admin" so the test suite's URLs stay stable.
+    ADMIN_URL_PREFIX = os.getenv('ADMIN_URL_PREFIX', '/portal-9f3ac7d1')
+
 class DevelopmentConfig(Config):
     """Development configuration"""
     DEBUG = True
@@ -148,7 +157,7 @@ class ProductionConfig(Config):
         if parsed.scheme not in ('http', 'https') or not parsed.hostname:
             raise RuntimeError(
                 'SITE_URL must be set in production to the public base URL, '
-                'e.g. https://www.example.org — it is used for reset links, '
+                'e.g. https://www.example.org. It is used for reset links, '
                 'sitemap/robots and the Host-header allow-list.'
             )
         app.config['SITE_URL'] = site_url
@@ -172,6 +181,7 @@ class TestingConfig(Config):
     CACHE_TYPE = 'SimpleCache'
     WTF_CSRF_ENABLED = False
     MEDIA_COMPRESS_ENABLED = False  # tests enable/mock it explicitly
+    ADMIN_URL_PREFIX = '/admin'  # the whole test suite hardcodes this path
 
 config = {
     'development': DevelopmentConfig,

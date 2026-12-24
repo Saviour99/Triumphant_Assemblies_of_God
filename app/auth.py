@@ -22,6 +22,7 @@ from app.forms import (
 )
 from app.ministries import get_published_ministries
 from app.models import Member, Giving, Ministry
+from app.site_settings import normalize_phone
 from app.member_codes import commit_new_member
 from app.security import (
     safe_next_url, external_url, password_fingerprint, fingerprints_match,
@@ -85,7 +86,7 @@ def _notify_new_member(member):
 
 def _send_welcome_sms(member):
     """Best-effort welcome text, sent synchronously (the HTTP call to
-    Vynfy has its own short timeout — see app/vynfy_client.py). Never
+    Vynfy has its own short timeout, see app/vynfy_client.py). Never
     raises and never blocks/breaks registration: a failure here is only
     logged, exactly like _notify_new_member above. Skips silently if the
     member has no phone number (app.sms_notifications.send_welcome_sms)."""
@@ -99,14 +100,14 @@ def _send_welcome_sms(member):
 @auth_bp.route('/register', methods=['GET', 'POST'])
 @limiter.limit('5 per hour', methods=['POST'])
 def register():
-    # Only redirect if they're already logged in as a Member — an
+    # Only redirect if they're already logged in as a Member: an
     # authenticated Admin/Developer browsing the public site should still
     # be able to view this page instead of being bounced to a 403.
     if current_user.is_authenticated and isinstance(current_user, Member):
         return redirect(url_for('auth.profile'))
 
     form = MemberRegisterForm()
-    form.ministry.choices = [('', "No preference — I'll decide later")] + [
+    form.ministry.choices = [('', "No preference, I'll decide later")] + [
         (m['slug'], m['name']) for m in get_published_ministries()
     ]
     if form.validate_on_submit():
@@ -119,7 +120,9 @@ def register():
             member = Member(
                 full_name=smart_name_case(sanitize_text(form.full_name.data, single_line=True)),
                 email=email,
-                phone=sanitize_text(form.phone.data, single_line=True, max_length=50) or None,
+                # phone_number_validator already confirmed this normalizes cleanly,
+                # so store the E.164 form, same convention as MarriedCoupleForm.
+                phone=normalize_phone(form.phone.data) or sanitize_text(form.phone.data, single_line=True, max_length=50),
                 date_of_birth=form.date_of_birth.data,
                 ministry_id=ministry_id
             )
@@ -129,11 +132,11 @@ def register():
                 commit_new_member(member)  # Member ID assigned on insert (app/member_codes.py)
             except IntegrityError:
                 # Two submissions for the same email raced past the check
-                # above — the DB's UNIQUE constraint on members.email is
+                # above: the DB's UNIQUE constraint on members.email is
                 # the real guardrail (same reasoning as devotion_add's
                 # UNIQUE-on-devotion_date race). Whoever loses the race
                 # falls through to the same generic flash below, never a
-                # 500 — and the response still can't be used to tell
+                # 500, and the response still can't be used to tell
                 # whether the email was already registered.
                 db.session.rollback()
             else:
@@ -200,7 +203,7 @@ def profile():
         return redirect(url_for('auth.profile'))
 
     # Anything that isn't explicitly the details form is treated as the
-    # avatar form, same as before this route also handled 'details' —
+    # avatar form, same as before this route also handled 'details':
     # keeps old clients/tests that post the avatar form without a
     # form_name field working unchanged.
     if form.validate_on_submit():
@@ -247,7 +250,7 @@ def forgot_password():
         if member and member.is_active_member:
             # The token carries a fingerprint of the current password hash,
             # so it stops working as soon as the password is changed (single
-            # use) — see reset_password().
+            # use), see reset_password().
             token = _serializer().dumps(
                 {'member_id': member.id, 'fp': password_fingerprint(member.password_hash)},
                 salt=RESET_SALT

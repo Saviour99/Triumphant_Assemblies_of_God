@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "public/_page_header.html" import page_header %}
-{# "with context" — ebook_card() reads current_user to decide whether to
+{# "with context": ebook_card() reads current_user to decide whether to
    show the guest email field; an imported macro can't see it otherwise. #}
 {% from "public/_ebook_card.html" import ebook_card with context %}
 
